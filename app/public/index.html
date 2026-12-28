@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F3EEE3">
+  <meta name="robots" content="noindex">
+  <title>Photo Booth</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/kiosk.css">
+  <link rel="stylesheet" href="/print.css" media="print">
+  <script type="module" src="/js/kiosk/app.js"></script>
+</head>
+<body class="kiosk" data-view="home">
+  <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="topbar glass">
+    <button class="brand" id="brand" type="button" aria-label="Photo Booth (กดค้าง 2 วินาทีเพื่อเปิดการตั้งค่า)">
+      <span class="brand-mark" aria-hidden="true"><svg class="i"><use href="/icons/sprite.svg#camera"></use></svg></span>
+      <span class="brand-name" id="eventName">Photo Booth</span>
+    </button>
+    <ol class="steps" aria-label="ขั้นตอน">
+      <li data-step="1"><span class="n">1</span><span class="t">เลือกกรอบ</span></li>
+      <li data-step="2"><span class="n">2</span><span class="t">ถ่ายภาพ</span></li>
+      <li data-step="3"><span class="n">3</span><span class="t">เลือกรูป</span></li>
+      <li data-step="4"><span class="n">4</span><span class="t">ตกแต่ง</span></li>
+      <li data-step="5"><span class="n">5</span><span class="t">พิมพ์</span></li>
+    </ol>
+    <div class="top-actions">
+      <span class="cam-status" id="camStatus" role="status"><i></i><span>กล้อง</span></span>
+      <button class="btn sm ghost icon" id="btnHome" type="button" aria-label="กลับหน้าแรก"><svg class="i"><use href="/icons/sprite.svg#home"></use></svg></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-wrap" aria-label="ภาพตัวอย่าง">
+      <div class="stage glass" id="stage">
+        <canvas id="stageCanvas" class="stage-canvas" tabindex="0" aria-label="ภาพตัวอย่างกรอบรูป"></canvas>
+        <div class="stage-msg glass" id="stageMsg" hidden>
+          <svg class="i"><use href="/icons/sprite.svg#camera"></use></svg>
+          <p id="stageMsgText">กำลังเปิดกล้อง…</p>
+          <button class="btn sm dark" id="btnRetryCam" type="button">ลองใหม่</button>
+        </div>
+        <div class="busy" id="busy" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p id="busyText">กำลังประมวลผล…</p>
+        </div>
+        <div class="sticker-tools glass dark" id="stickerTools" hidden role="toolbar" aria-label="เครื่องมือสติกเกอร์">
+          <button class="btn sm icon" type="button" data-act="flip" aria-label="กลับด้าน"><svg class="i"><use href="/icons/sprite.svg#flip"></use></svg></button>
+          <button class="btn sm icon" type="button" data-act="dup" aria-label="ทำซ้ำ"><svg class="i"><use href="/icons/sprite.svg#copy"></use></svg></button>
+          <button class="btn sm icon" type="button" data-act="front" aria-label="นำขึ้นด้านบน"><svg class="i"><use href="/icons/sprite.svg#layers"></use></svg></button>
+          <button class="btn sm icon danger" type="button" data-act="del" aria-label="ลบสติกเกอร์"><svg class="i"><use href="/icons/sprite.svg#trash"></use></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel glass strong" id="panel">
+      <section class="view view-home" data-for="home">
+        <div class="view-body">
+          <p class="eyebrow" id="homeEyebrow">Photo Booth</p>
+          <h1 class="hero" id="homeTitle">Photo Booth</h1>
+          <p class="lead" id="welcomeText">แตะเพื่อเริ่มถ่ายภาพ</p>
+          <p class="mode-title">เลือกแบบที่อยากถ่าย</p>
+          <div class="mode-grid" role="group" aria-label="เลือกโหมดถ่ายภาพ">
+            <button class="mode-card" id="btnStart" type="button">
+              <span class="mode-art normal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <span class="mode-text">
+                <b>ปกติ</b>
+                <small id="howCount">ถ่ายหลายรูป เลือกรูปลงกรอบ แต่งหน้าใส ติดสติกเกอร์</small>
+              </span>
+              <svg class="i go" aria-hidden="true"><use href="/icons/sprite.svg#arrow-right"></use></svg>
+            </button>
+            <button class="mode-card news" id="btnNews" type="button">
+              <span class="mode-art paper" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mode-text">
+                <b>หนังสือพิมพ์</b>
+                <small>ขาวดำคม ถ่าย 1 รูป ถ่ายใหม่ได้จนกว่าจะพอใจ</small>
+              </span>
+              <svg class="i go" aria-hidden="true"><use href="/icons/sprite.svg#arrow-right"></use></svg>
+            </button>
+          </div>
+        </div>
+        <div class="view-foot">
+          <p class="muted small center">นับถอยหลังแล้วถ่ายอัตโนมัติ · พิมพ์ได้ทันที · สแกน QR รับรูปเข้ามือถือ</p>
+        </div>
+      </section>
+
+      <section class="view" data-for="1">
+        <header class="view-head">
+          <p class="eyebrow" id="step1Eyebrow">ขั้นตอนที่ 1</p>
+          <h2 id="step1Title">เลือกกรอบรูป</h2>
+          <p class="muted">แตะเพื่อดูตัวอย่างบนจอ</p>
+        </header>
+        <div class="view-body">
+          <div class="frame-grid" id="frameGrid" role="radiogroup" aria-label="กรอบรูป"></div>
+        </div>
+        <div class="view-foot two">
+          <button class="btn ghost" id="back1" type="button"><svg class="i"><use href="/icons/sprite.svg#arrow-left"></use></svg>ย้อนกลับ</button>
+          <button class="btn primary lg" id="next1" type="button">ดำเนินการต่อ<svg class="i"><use href="/icons/sprite.svg#arrow-right"></use></svg></button>
+        </div>
+      </section>
+
+      <section class="view" data-for="3">
+        <header class="view-head">
+          <p class="eyebrow">ขั้นตอนที่ 3</p>
+          <h2>เลือกรูปลงกรอบ</h2>
+          <p class="muted" id="arrangeInfo">แตะรูปเพื่อใส่ลงช่องที่เลือก หรือลากรูปไปวางในช่อง</p>
+        </header>
+        <div class="view-body">
+          <div class="slot-chips" id="slotChips" role="group" aria-label="ช่องในกรอบ"></div>
+          <div class="pick-grid" id="pickGrid" aria-label="รูปที่ถ่ายทั้งหมด"></div>
+          <div class="row">
+            <button class="btn sm" id="btnAutoFill" type="button"><svg class="i"><use href="/icons/sprite.svg#sparkle"></use></svg>ใส่ให้อัตโนมัติ</button>
+            <button class="btn sm ghost" id="btnClearSlots" type="button"><svg class="i"><use href="/icons/sprite.svg#trash"></use></svg>ล้างกรอบ</button>
+          </div>
+          <p class="muted small">ลากรูปในกรอบไปอีกช่องเพื่อสลับ · ลากออกนอกกรอบเพื่อเอาออก</p>
+        </div>
+        <div class="view-foot two">
+          <button class="btn ghost" id="btnReshoot" type="button"><svg class="i"><use href="/icons/sprite.svg#retake"></use></svg>ถ่ายใหม่</button>
+          <button class="btn primary lg" id="next3" type="button" disabled>ต่อไป: ตกแต่ง<svg class="i"><use href="/icons/sprite.svg#arrow-right"></use></svg></button>
+        </div>
+      </section>
+
+      <section class="view with-tabs" data-for="4">
+        <header class="view-head">
+          <p class="eyebrow">ขั้นตอนที่ 4</p>
+          <h2>ตกแต่งรูป</h2>
+        </header>
+        <div class="tabs three" role="tablist" aria-label="เครื่องมือตกแต่ง">
+          <button class="tab" role="tab" id="tab-tone" aria-controls="pane-tone" aria-selected="true" type="button"><svg class="i"><use href="/icons/sprite.svg#palette"></use></svg>โทนสี</button>
+          <button class="tab" role="tab" id="tab-beauty" aria-controls="pane-beauty" aria-selected="false" type="button"><svg class="i"><use href="/icons/sprite.svg#sparkle"></use></svg>หน้าใส</button>
+          <button class="tab" role="tab" id="tab-sticker" aria-controls="pane-sticker" aria-selected="false" type="button"><svg class="i"><use href="/icons/sprite.svg#sticker"></use></svg>สติกเกอร์</button>
+        </div>
+        <div class="view-body">
+          <div class="pane" role="tabpanel" id="pane-tone" aria-labelledby="tab-tone">
+            <div class="lut-grid" id="presetList" role="radiogroup" aria-label="ฟิลเตอร์สี"></div>
+            <div class="sliders" id="sliders"></div>
+            <button class="btn sm ghost" id="btnResetTone" type="button"><svg class="i"><use href="/icons/sprite.svg#refresh"></use></svg>คืนค่าเริ่มต้น</button>
+          </div>
+          <div class="pane" role="tabpanel" id="pane-beauty" aria-labelledby="tab-beauty" hidden>
+            <div class="seg" id="beautyLevels" role="radiogroup" aria-label="ระดับหน้าใส">
+              <button type="button" role="radio" data-level="off" aria-checked="true">ไม่แต่ง</button>
+              <button type="button" role="radio" data-level="natural" aria-checked="false">ธรรมชาติ</button>
+              <button type="button" role="radio" data-level="strong" aria-checked="false">เต็มที่</button>
+            </div>
+            <p class="beauty-status" id="beautyStatus" role="status">แตะระดับด้านบน หรือปรับเองด้านล่าง</p>
+            <div class="sliders" id="beautySliders"></div>
+          </div>
+          <div class="pane" role="tabpanel" id="pane-sticker" aria-labelledby="tab-sticker" hidden>
+            <p class="muted small">แตะเพื่อเพิ่ม · ลากเพื่อย้าย · ดึงปุ่มสีส้มเพื่อหมุนและย่อขยาย</p>
+            <div class="sticker-grid" id="stickerGrid"></div>
+            <button class="btn sm ghost danger" id="btnClearStickers" type="button"><svg class="i"><use href="/icons/sprite.svg#trash"></use></svg>ลบสติกเกอร์ทั้งหมด</button>
+          </div>
+        </div>
+        <div class="view-foot two">
+          <button class="btn ghost" id="back4" type="button"><svg class="i"><use href="/icons/sprite.svg#arrow-left"></use></svg>เปลี่ยนรูป</button>
+          <button class="btn primary lg" id="next4" type="button">เสร็จแล้ว<svg class="i"><use href="/icons/sprite.svg#arrow-right"></use></svg></button>
+        </div>
+      </section>
+
+      <section class="view" data-for="n">
+        <header class="view-head">
+          <p class="eyebrow">ขั้นตอนที่ 3</p>
+          <h2>ตรวจรูปหนังสือพิมพ์</h2>
+          <p class="muted">ยังไม่พอใจ ถ่ายใหม่ได้เรื่อย ๆ</p>
+        </header>
+        <div class="view-body">
+          <div class="news-info">
+            <span class="badge dark" id="newsTake">ถ่ายครั้งที่ 1</span>
+            <p class="muted small">ถ้าชอบแล้ว กด “ใช้รูปนี้” เพื่อพิมพ์และรับรูปผ่าน QR</p>
+          </div>
+        </div>
+        <div class="view-foot two">
+          <button class="btn ghost lg" id="btnNewsRetake" type="button"><svg class="i"><use href="/icons/sprite.svg#retake"></use></svg>ถ่ายใหม่</button>
+          <button class="btn primary lg" id="btnNewsUse" type="button">ใช้รูปนี้<svg class="i"><use href="/icons/sprite.svg#arrow-right"></use></svg></button>
+        </div>
+      </section>
+
+      <section class="view" data-for="5">
+        <header class="view-head">
+          <p class="eyebrow" id="step5Eyebrow">ขั้นตอนที่ 5</p>
+          <h2>รับรูปและพิมพ์</h2>
+        </header>
+        <div class="view-body">
+          <div class="save-status" id="saveStatus" role="status">
+            <div class="spinner" aria-hidden="true"></div>
+            <p>กำลังบันทึกรูป…</p>
+          </div>
+          <div class="qr-card" id="qrCard" hidden>
+            <div class="qr-box"><img id="qrImg" alt="QR code สำหรับดาวน์โหลดรูป"></div>
+            <div class="qr-text">
+              <h3><svg class="i"><use href="/icons/sprite.svg#qr"></use></svg>สแกนรับรูปทันที</h3>
+              <p class="muted" id="qrHint">เปิดกล้องมือถือแล้วสแกน ได้ทั้งรูปและ GIF</p>
+              <p class="badge" id="qrExpire">ใช้ได้ 48 ชั่วโมง</p>
+            </div>
+          </div>
+          <div class="print-card" id="printCard">
+            <div class="row between">
+              <span class="label"><svg class="i"><use href="/icons/sprite.svg#printer"></use></svg>จำนวนที่พิมพ์</span>
+              <div class="stepper" role="group" aria-label="จำนวนที่พิมพ์">
+                <button class="btn sm icon" id="copyMinus" type="button" aria-label="ลด"><svg class="i"><use href="/icons/sprite.svg#minus"></use></svg></button>
+                <output id="copies" aria-live="polite">1</output>
+                <button class="btn sm icon" id="copyPlus" type="button" aria-label="เพิ่ม"><svg class="i"><use href="/icons/sprite.svg#plus"></use></svg></button>
+              </div>
+            </div>
+            <button class="btn primary lg block" id="btnPrint" type="button"><svg class="i"><use href="/icons/sprite.svg#printer"></use></svg>พิมพ์รูป</button>
+            <p class="muted small" id="printStatus"></p>
+          </div>
+        </div>
+        <div class="view-foot">
+          <button class="btn dark lg block" id="btnRestart" type="button"><svg class="i"><use href="/icons/sprite.svg#check"></use></svg>เสร็จสิ้น · เริ่มใหม่</button>
+          <p class="muted small center" id="autoReset"></p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <section class="shoot-view" id="shootView" aria-label="ถ่ายภาพ">
+    <video id="shootVideo" class="shoot-video" playsinline muted autoplay></video>
+    <div class="shoot-vignette" aria-hidden="true"></div>
+    <div class="shoot-top">
+      <span class="shoot-pill glass dark" id="shootCounter" role="status">รูปที่ 1 จาก 8</span>
+      <span class="shoot-tip glass dark" id="tipText">มองที่กล้อง แล้วยิ้มกว้าง ๆ</span>
+    </div>
+    <div class="countdown" id="countdown" hidden aria-live="assertive">
+      <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="track" cx="60" cy="60" r="54"></circle>
+        <circle class="prog" id="countRing" cx="60" cy="60" r="54"></circle>
+      </svg>
+      <span class="num" id="countNum">10</span>
+      <span class="lbl" id="countLabel">เตรียมตัว</span>
+    </div>
+    <div class="flash" id="flash" aria-hidden="true"></div>
+    <div class="shoot-msg glass" id="shootMsg" hidden>
+      <svg class="i"><use href="/icons/sprite.svg#camera"></use></svg>
+      <p id="shootMsgText">กำลังรอกล้อง…</p>
+    </div>
+    <div class="shoot-bottom">
+      <ol class="shot-strip" id="shotList" aria-label="รูปที่ถ่ายแล้ว"></ol>
+      <div class="shoot-actions">
+        <button class="btn ghost on-dark" id="btnCancelShoot" type="button"><svg class="i"><use href="/icons/sprite.svg#x"></use></svg>ยกเลิก</button>
+        <button class="btn primary lg" id="btnShootNow" type="button"><svg class="i"><use href="/icons/sprite.svg#bolt"></use></svg>ถ่ายเลย</button>
+      </div>
+    </div>
+    <div class="shoot-bar" aria-hidden="true"><i id="shootBar"></i></div>
+  </section>
+
+  <video id="video" class="cam-video" playsinline muted autoplay></video>
+  <div id="printRoot" class="print-root" aria-hidden="true"></div>
+  <div class="toast-host" id="toasts" aria-live="polite"></div>
+
+  <dialog id="pinDialog" aria-labelledby="pinTitle">
+    <form class="sheet glass strong" method="dialog" id="pinForm">
+      <h2 id="pinTitle"><svg class="i"><use href="/icons/sprite.svg#lock"></use></svg>ใส่ PIN ผู้ดูแล</h2>
+      <input class="input pin-input" id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN" required>
+      <p class="muted small" id="pinError" role="alert"></p>
+      <div class="row end">
+        <button class="btn ghost" value="cancel" type="submit" formnovalidate>ยกเลิก</button>
+        <button class="btn primary" value="ok" type="submit">ปลดล็อก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" aria-labelledby="setTitle">
+    <div class="sheet glass strong">
+      <div class="row between">
+        <h2 id="setTitle"><svg class="i"><use href="/icons/sprite.svg#settings"></use></svg>ตั้งค่าหน้าตู้</h2>
+        <button class="btn sm ghost icon" id="btnCloseSettings" type="button" aria-label="ปิด"><svg class="i"><use href="/icons/sprite.svg#x"></use></svg></button>
+      </div>
+      <label class="field"><span>กล้อง</span><select class="input" id="camSelect"></select><small id="camInfo"></small></label>
+      <label class="field"><span>ความละเอียด</span>
+        <select class="input" id="resSelect">
+          <option value="hd">HD 1280×720</option>
+          <option value="fhd">Full HD 1920×1080</option>
+          <option value="uhd">4K 3840×2160 (ถ้ากล้องรองรับ)</option>
+        </select>
+      </label>
+      <label class="switch"><span>กลับซ้ายขวาเหมือนกระจก</span><input type="checkbox" id="optMirror"></label>
+      <label class="switch"><span>เสียงนับถอยหลัง</span><input type="checkbox" id="optSound"></label>
+      <div class="row">
+        <button class="btn sm" id="btnFullscreen" type="button"><svg class="i"><use href="/icons/sprite.svg#fullscreen"></use></svg>เต็มจอ</button>
+        <button class="btn sm" id="btnReloadAssets" type="button"><svg class="i"><use href="/icons/sprite.svg#refresh"></use></svg>โหลดกรอบ/สติกเกอร์ใหม่</button>
+        <button class="btn sm" id="btnTestPrint" type="button"><svg class="i"><use href="/icons/sprite.svg#printer"></use></svg>ทดสอบพิมพ์</button>
+        <a class="btn sm dark" href="/admin" target="_blank" rel="noopener"><svg class="i"><use href="/icons/sprite.svg#chart"></use></svg>หลังบ้าน</a>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="idleDialog" aria-labelledby="idleTitle">
+    <div class="sheet glass strong center">
+      <h2 id="idleTitle">ยังอยู่ไหม?</h2>
+      <p class="muted">จะกลับหน้าแรกใน <b id="idleCount">10</b> วินาที</p>
+      <div class="row center">
+        <button class="btn ghost" id="idleHome" type="button">กลับหน้าแรก</button>
+        <button class="btn primary" id="idleStay" type="button">ยังอยู่</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="confirmDialog" aria-labelledby="confirmTitle">
+    <form class="sheet glass strong" method="dialog">
+      <h2 id="confirmTitle">ยืนยัน</h2>
+      <p class="muted" id="confirmText"></p>
+      <div class="row end">
+        <button class="btn ghost" value="no" type="submit">ไม่ใช่</button>
+        <button class="btn primary" value="yes" type="submit" id="confirmYes">ใช่</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

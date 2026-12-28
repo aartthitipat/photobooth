@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Filter Lab · Photo Booth</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/fonts/400.css">
+<link rel="stylesheet" href="/fonts/500.css">
+<link rel="stylesheet" href="/fonts/600.css">
+<link rel="stylesheet" href="/fonts/700.css">
+<link rel="stylesheet" href="/lab.css">
+</head>
+<body>
+<div class="bg-blob a" aria-hidden="true"></div>
+<div class="bg-blob b" aria-hidden="true"></div>
+<header class="bar glass">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.2-1.8A2 2 0 0 1 11 3.3h2a2 2 0 0 1 1.7.9L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.4" r="3.4"/></svg></span>
+    <div>
+      <strong>Filter Lab</strong>
+      <small>ทดลองฟิลเตอร์ก่อนใส่ระบบจริง</small>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip" id="fpsChip"><i></i><b id="fps">0</b> fps</span>
+    <span class="chip" id="faceChip"><i></i><span id="faceText">โมเดลหน้า: ยังไม่โหลด</span></span>
+    <span class="chip" id="segChip"><i></i><span id="segText">โมเดลพื้นหลัง: ยังไม่โหลด</span></span>
+  </div>
+  <label class="cam-select">
+    <span class="sr">เลือกกล้อง</span>
+    <select id="camSelect" class="input"></select>
+  </label>
+</header>
+
+<main class="lab">
+  <section class="stage glass">
+    <div class="viewport" id="viewport">
+      <canvas id="gl" class="layer"></canvas>
+      <canvas id="overlay" class="layer"></canvas>
+      <div class="split" id="split" hidden><span class="grip">ก่อน · หลัง</span></div>
+      <div class="msg glass" id="msg">กำลังเปิดกล้อง…</div>
+    </div>
+    <div class="stage-bar">
+      <label class="toggle"><input type="checkbox" id="optMirror" checked><span>กลับซ้ายขวา</span></label>
+      <label class="toggle"><input type="checkbox" id="optCompare"><span>เทียบก่อน/หลัง</span></label>
+      <label class="reach">
+        <span>ระยะคน</span>
+        <select id="optReach" class="input">
+          <option value="1">ใกล้กล้อง</option>
+          <option value="0.72">ปานกลาง</option>
+          <option value="0.5">ยืนไกล</option>
+        </select>
+      </label>
+      <span class="grow"></span>
+      <label class="btn ghost file"><input type="file" id="fileImage" accept="image/*">ใช้รูปแทนกล้อง</label>
+      <button class="btn ghost" id="btnCamera" hidden>กลับไปใช้กล้อง</button>
+      <button class="btn primary" id="btnShot">ถ่ายภาพทดสอบ</button>
+    </div>
+  </section>
+
+  <aside class="panel glass">
+    <div class="tabs" role="tablist" aria-label="ประเภทฟิลเตอร์">
+      <button role="tab" id="tab-color" aria-controls="pane-color" aria-selected="true">โทนสี</button>
+      <button role="tab" id="tab-beauty" aria-controls="pane-beauty" aria-selected="false">หน้าใส</button>
+      <button role="tab" id="tab-ar" aria-controls="pane-ar" aria-selected="false">ติดหน้า</button>
+      <button role="tab" id="tab-bg" aria-controls="pane-bg" aria-selected="false">พื้นหลัง</button>
+    </div>
+
+    <div class="pane" role="tabpanel" id="pane-color" aria-labelledby="tab-color">
+      <p class="hint">ฟิลเตอร์สีแบบ 3D LUT ประมวลผลบนการ์ดจอ ใส่ไฟล์ .cube จาก Lightroom / DaVinci ได้</p>
+      <div class="lut-grid" id="lutGrid"></div>
+      <label class="btn ghost file wide"><input type="file" id="fileCube" accept=".cube">โหลดไฟล์ .cube ของตัวเอง</label>
+      <div class="slider" data-key="lutMix" data-min="0" data-max="1" data-step="0.01" data-label="ความเข้มฟิลเตอร์" data-fmt="pct"></div>
+      <h3>ปรับเพิ่ม</h3>
+      <div class="slider" data-key="exposure" data-min="-1" data-max="1" data-step="0.01" data-label="ความสว่าง" data-fmt="sig"></div>
+      <div class="slider" data-key="contrast" data-min="0.6" data-max="1.5" data-step="0.01" data-label="คอนทราสต์" data-fmt="x"></div>
+      <div class="slider" data-key="saturation" data-min="0" data-max="1.8" data-step="0.01" data-label="ความสดของสี" data-fmt="x"></div>
+      <div class="slider" data-key="warmth" data-min="-1" data-max="1" data-step="0.01" data-label="อุณหภูมิสี" data-fmt="sig"></div>
+      <div class="slider" data-key="grain" data-min="0" data-max="1" data-step="0.01" data-label="เกรนฟิล์ม" data-fmt="pct"></div>
+      <div class="slider" data-key="vignette" data-min="0" data-max="1" data-step="0.01" data-label="ขอบมืด" data-fmt="pct"></div>
+    </div>
+
+    <div class="pane" role="tabpanel" id="pane-beauty" aria-labelledby="tab-beauty" hidden>
+      <label class="switch"><input type="checkbox" data-key="beauty"><span>เปิดหน้าใส</span></label>
+      <p class="hint">หาใบหน้า 478 จุด แล้วทำหน้ากากผิวเฉพาะหน้า ตา คิ้ว ปาก ไม่เบลอ</p>
+      <div class="slider" data-key="smooth" data-min="0" data-max="1" data-step="0.01" data-label="ผิวเนียน" data-fmt="pct"></div>
+      <div class="slider" data-key="white" data-min="0" data-max="1" data-step="0.01" data-label="ผิวขาวใส" data-fmt="pct"></div>
+      <div class="slider" data-key="rosy" data-min="0" data-max="1" data-step="0.01" data-label="แก้มชมพู" data-fmt="pct"></div>
+      <div class="slider" data-key="lip" data-min="0" data-max="1" data-step="0.01" data-label="ลิปสี" data-fmt="pct"></div>
+      <div class="slider" data-key="eye" data-min="0" data-max="1" data-step="0.01" data-label="ตาโต" data-fmt="pct"></div>
+      <div class="slider" data-key="slim" data-min="0" data-max="1" data-step="0.01" data-label="หน้าเรียว" data-fmt="pct"></div>
+      <label class="toggle"><input type="checkbox" id="dbgSkin"><span>แสดงพื้นที่ผิวที่ถูกแต่ง</span></label>
+    </div>
+
+    <div class="pane" role="tabpanel" id="pane-ar" aria-labelledby="tab-ar" hidden>
+      <p class="hint">สติกเกอร์ขยับและหมุนตามหน้า รองรับหลายคนพร้อมกัน</p>
+      <div class="chip-grid" id="stickerGrid"></div>
+      <h3>เอฟเฟกต์ตามสีหน้า</h3>
+      <label class="switch"><input type="checkbox" data-key="mouthFx"><span>อ้าปาก มีหัวใจลอยออกมา</span></label>
+      <label class="switch"><input type="checkbox" data-key="smileFx"><span>ยิ้มกว้าง มีประกายรอบหน้า</span></label>
+      <label class="toggle"><input type="checkbox" data-key="dots"><span>แสดงจุดบนใบหน้า</span></label>
+      <div class="stat" id="arStat">ยังไม่เจอใบหน้า</div>
+    </div>
+
+    <div class="pane" role="tabpanel" id="pane-bg" aria-labelledby="tab-bg" hidden>
+      <p class="hint">แยกตัวคนออกจากฉาก แล้วเบลอหรือเปลี่ยนพื้นหลัง</p>
+      <div class="seg" role="radiogroup" aria-label="โหมดพื้นหลัง" id="bgModes">
+        <button role="radio" data-mode="0" aria-checked="true">ไม่เปลี่ยน</button>
+        <button role="radio" data-mode="1" aria-checked="false">เบลอ</button>
+        <button role="radio" data-mode="2" aria-checked="false">เปลี่ยนฉาก</button>
+      </div>
+      <div class="slider" data-key="bgBlur" data-min="0" data-max="1" data-step="0.01" data-label="ความเบลอ" data-fmt="pct"></div>
+      <div class="backdrop-grid" id="backdropGrid"></div>
+      <label class="btn ghost file wide"><input type="file" id="fileBg" accept="image/*">ใช้รูปฉากของตัวเอง</label>
+      <div class="slider" data-key="edge" data-min="0" data-max="1" data-step="0.01" data-label="ความนุ่มของขอบ" data-fmt="pct"></div>
+      <label class="toggle"><input type="checkbox" id="dbgSeg"><span>แสดงหน้ากากตัวคน</span></label>
+    </div>
+
+    <div class="panel-foot">
+      <button class="btn ghost" id="btnReset">รีเซ็ตทั้งหมด</button>
+      <button class="btn ghost" id="btnAll">ลองเปิดทุกอย่าง</button>
+    </div>
+  </aside>
+</main>
+
+<section class="tray glass" id="tray" hidden>
+  <h3>ภาพทดสอบ</h3>
+  <div class="tray-list" id="trayList"></div>
+</section>
+
+<script type="module" src="/js/lab.js"></script>
+</body>
+</html>

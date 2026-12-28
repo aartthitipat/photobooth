@@ -1,0 +1,12 @@
+{
+  "name": "photobooth-filter-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node serve.js" },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans-thai": "^5.2.6",
+    "@mediapipe/tasks-vision": "1.5.0"
+  }
+}
