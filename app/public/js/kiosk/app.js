@@ -76,16 +76,11 @@ const local = {
   }
 };
 
-const VIRTUAL_NEWS = { id: '__news', name: 'หนังสือพิมพ์', width: 1800, height: 1200, slots: [{ x: 0, y: 0, w: 1800, h: 1200 }], mode: 'newspaper', virtual: true };
-
 function framesFor(mode) {
-  const list = S.frames.filter(f => (f.mode || 'normal') === mode);
-  if (mode === 'newspaper' && !list.length) return [VIRTUAL_NEWS];
-  return list;
+  return S.frames.filter(f => (f.mode || 'normal') === mode);
 }
 
 function currentFrame() {
-  if (S.frameId === VIRTUAL_NEWS.id) return VIRTUAL_NEWS;
   return S.assets.get(S.frameId)?.frame || S.frames.find(f => f.id === S.frameId) || null;
 }
 
@@ -95,14 +90,6 @@ function currentOverlay() {
 
 async function ensureAsset(id) {
   if (S.assets.has(id)) return S.assets.get(id);
-  if (id === VIRTUAL_NEWS.id) {
-    const overlay = document.createElement('canvas');
-    overlay.width = VIRTUAL_NEWS.width;
-    overlay.height = VIRTUAL_NEWS.height;
-    const a = { frame: VIRTUAL_NEWS, overlay };
-    S.assets.set(id, a);
-    return a;
-  }
   const frame = S.frames.find(f => f.id === id);
   if (!frame) return null;
   const overlay = await loadImage(`/api/frames/${id}/overlay.png?v=${frame.slots.map(s => `${s.x}.${s.y}.${s.w}.${s.h}`).join('_')}`);
@@ -136,7 +123,7 @@ async function bootstrap() {
   $('#homeTitle').textContent = S.settings.eventName || 'Photo Booth';
   $('#welcomeText').textContent = S.settings.welcomeText || 'แตะเพื่อเริ่มถ่ายภาพ';
   $('#howCount').textContent = `ถ่าย ${Number(S.settings.shotMultiplier) || 2} เท่าของช่อง เลือกรูปลงกรอบ แต่งหน้าใส ติดสติกเกอร์`;
-  $('#btnNews').hidden = S.settings.enableNewspaper === false;
+  $('#btnNews').hidden = S.settings.enableNewspaper === false || !S.frames.some(f => f.mode === 'newspaper');
   document.title = `${S.settings.eventName} · Photo Booth`;
   const normal = framesFor('normal');
   if (!normal.length) {
@@ -345,7 +332,7 @@ async function goMode(mode) {
   unlockAudio();
   S.mode = mode;
   const pool = framesFor(mode);
-  if (!pool.length) return toast('ยังไม่มีกรอบรูปให้เลือก', 'error');
+  if (!pool.length) return toast(mode === 'newspaper' ? 'ยังไม่มีกรอบหนังสือพิมพ์' : 'ยังไม่มีกรอบรูปให้เลือก', 'error');
   resetSession();
   S.startedAt = Date.now();
   if (!pool.some(f => f.id === S.frameId)) S.frameId = pool[0].id;
@@ -987,7 +974,7 @@ async function upload(photoBlob, run) {
   const shots = S.shots.slice();
   const meta = {
     mode: S.mode,
-    frameId: currentFrame()?.virtual ? '' : S.frameId,
+    frameId: S.frameId,
     preset: S.preset,
     adjust: { ...S.adjust },
     stickers: editor.items.length,
