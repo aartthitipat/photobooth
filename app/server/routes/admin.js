@@ -1,6 +1,6 @@
 import express from 'express';
 import path from 'node:path';
-import { config } from '../config.js';
+import { config, paths } from '../config.js';
 import multer from 'multer';
 import { getDb, save, audit, readAuth, writeAuth, defaultSettings } from '../store.js';
 import { loadFrames, loadStickers, frameById, stickerById, saveAssetUpload, deleteAssetFile } from '../assets.js';
@@ -10,7 +10,7 @@ import {
   requireAdmin, clientIp, isLoopback, limiters, loginGuard, loginFailed, loginSucceeded
 } from '../security.js';
 
-const assetUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 2 } });
+const assetUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024, files: 1, fields: 3 } });
 const json = express.json({ limit: '64kb' });
 
 const SETTINGS_SCHEMA = {
@@ -307,9 +307,11 @@ export function adminRouter() {
     const f = frameById(req.params.id);
     if (!f) return res.sendStatus(404);
     let file = null;
-    if (req.params.kind === 'source') {
-      const target = path.resolve(config.frameDir, f.file);
-      if (path.dirname(target) === path.resolve(config.frameDir)) file = target;
+    if (req.params.kind === 'source' && f.sourcePath) {
+      const target = path.resolve(f.sourcePath);
+      const inFrames = target.startsWith(path.resolve(config.frameDir) + path.sep);
+      const inCache = target.startsWith(path.resolve(paths.cache) + path.sep);
+      if ((inFrames || inCache) && !/\.svg$/i.test(target)) file = target;
     } else if (req.params.kind === 'thumb.webp' && !f.error) file = f.thumbPath;
     if (!file) return res.sendStatus(404);
     res.set('Cache-Control', 'private, max-age=60');
@@ -333,10 +335,7 @@ export function adminRouter() {
     if ('name' in req.body) o.name = String(req.body.name || '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 40) || undefined;
     if ('enabled' in req.body) o.enabled = req.body.enabled !== false;
     if ('order' in req.body) o.order = Math.max(0, Math.min(999, Math.round(Number(req.body.order) || 0)));
-    if ('mode' in req.body) {
-      if (req.body.mode === 'newspaper') o.mode = 'newspaper';
-      else delete o.mode;
-    }
+    if ('mode' in req.body) o.mode = req.body.mode === 'newspaper' ? 'newspaper' : 'normal';
     if ('slots' in req.body) {
       if (req.body.slots === null) delete o.slots;
       else {
@@ -359,7 +358,7 @@ export function adminRouter() {
 
   r.post('/frames', assetUpload.single('file'), async (req, res) => {
     if (!req.file) return bad(res, 'กรุณาเลือกไฟล์');
-    const out = await saveAssetUpload('frames', req.file.originalname, req.file.buffer);
+    const out = await saveAssetUpload('frames', req.file.originalname, req.file.buffer, req.body?.mode === 'newspaper' ? 'newspaper' : 'normal');
     audit('frame_uploaded', { frame: out.file }, clientIp(req));
     await loadFrames(getDb().frames, true);
     res.status(201).json(out);

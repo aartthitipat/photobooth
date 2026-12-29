@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { config, paths } from './config.js';
 
-const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg']);
+const SVG_LONG_SIDE = 2400;
 const STICKER_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 
 const state = {
@@ -37,16 +38,62 @@ async function listDir(dir, exts) {
   return files.sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }));
 }
 
+function folderModeOf(dir) {
+  const d = dir.toLowerCase();
+  return d === 'newspaper' || d === 'news' || d === 'หนังสือพิมพ์' ? 'newspaper' : 'normal';
+}
+
+async function listFrameFiles() {
+  const root = config.frameDir;
+  const out = [];
+  const add = async (dir, files) => {
+    for (const f of files) {
+      const rel = dir ? `${dir}/${f.name}` : f.name;
+      const mode = dir ? folderModeOf(dir) : 'normal';
+      const base = path.parse(f.name).name;
+      const sidecarPath = path.join(root, dir, `${base}.json`);
+      const sc = await fs.stat(sidecarPath).catch(() => null);
+      out.push({ ...f, name: rel, base: f.name, dir, folderMode: mode, sidecarPath: sc ? sidecarPath : null, sidecarMtime: sc ? Math.round(sc.mtimeMs) : 0, idKey: !dir || mode === 'normal' ? f.name : rel });
+    }
+  };
+  await add('', await listDir(root, IMAGE_EXT));
+  const entries = await fs.readdir(root, { withFileTypes: true }).catch(() => []);
+  for (const e of entries) {
+    if (!e.isDirectory() || e.name.startsWith('.')) continue;
+    await add(e.name, await listDir(path.join(root, e.name), IMAGE_EXT));
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }));
+}
+
+async function readSidecar(file) {
+  if (!file.sidecarPath) return null;
+  try {
+    const j = JSON.parse(await fs.readFile(file.sidecarPath, 'utf8'));
+    const slots = (Array.isArray(j) ? j : j.slots || []).map(s => ({ x: Number(s.x), y: Number(s.y), w: Number(s.w), h: Number(s.h) })).filter(s => [s.x, s.y, s.w, s.h].every(Number.isFinite) && s.w > 0 && s.h > 0);
+    return slots.length ? slots : null;
+  } catch {
+    return null;
+  }
+}
+
 function signature(files) {
-  return files.map(f => `${f.name}:${f.size}:${Math.round(f.mtime)}`).join('|');
+  return files.map(f => `${f.name}:${f.size}:${Math.round(f.mtime)}:${f.sidecarMtime || 0}`).join('|');
 }
 
 function cacheKey(kind, file, extra = '') {
   return crypto.createHash('sha1').update(`${kind}:v3:${file.name}:${file.size}:${Math.round(file.mtime)}:${extra}`).digest('hex').slice(0, 20);
 }
 
+async function openImage(filePath) {
+  if (path.extname(filePath).toLowerCase() !== '.svg') return sharp(filePath, { failOn: 'none', limitInputPixels: 0 });
+  const m = await sharp(filePath, { failOn: 'none' }).metadata();
+  const long = Math.max(m.width || 1, m.height || 1);
+  const density = Math.max(36, Math.min(1200, (72 * SVG_LONG_SIDE) / long));
+  return sharp(filePath, { failOn: 'none', density, limitInputPixels: 0 });
+}
+
 async function readRaw(filePath) {
-  const img = sharp(filePath, { failOn: 'none' }).rotate();
+  const img = (await openImage(filePath)).rotate();
   const meta = await img.metadata();
   const { data, info } = await img.ensureAlpha().toColourspace('srgb').raw().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height, channels: info.channels, hadAlpha: !!meta.hasAlpha };
@@ -225,18 +272,30 @@ async function ensureFile(file, producer) {
 
 async function processFrame(file, override) {
   const src = path.join(config.frameDir, file.name);
-  const id = idFor(file.name);
-  const slotKey = override?.slots ? JSON.stringify(override.slots) : 'auto';
+  const id = idFor(file.idKey || file.name);
+  const sidecar = await readSidecar(file);
+  const slotKey = (override?.slots ? JSON.stringify(override.slots) : 'auto') + (sidecar ? JSON.stringify(sidecar) : '');
   const key = cacheKey('frame', file, slotKey);
+  const isSvg = path.extname(file.name).toLowerCase() === '.svg';
   const overlayPath = path.join(paths.cache, `frame-${key}.png`);
   const thumbPath = path.join(paths.cache, `frame-${key}-thumb.webp`);
   const metaPath = path.join(paths.cache, `frame-${key}.json`);
-  if (fss.existsSync(overlayPath) && fss.existsSync(thumbPath) && fss.existsSync(metaPath)) {
+  const sourcePath = isSvg ? path.join(paths.cache, `frame-${key}-src.png`) : src;
+  if (fss.existsSync(overlayPath) && fss.existsSync(thumbPath) && fss.existsSync(metaPath) && fss.existsSync(sourcePath)) {
     const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
-    return { ...meta, id, file: file.name, overlayPath, thumbPath };
+    return { ...meta, id, file: file.name, overlayPath, thumbPath, sourcePath };
   }
   const raw = await readRaw(src);
+  if (isSvg) await ensureFile(sourcePath, () => sharp(raw.data, { raw: { width: raw.width, height: raw.height, channels: 4 } }).png({ compressionLevel: 6 }).toBuffer());
   const detected = detectSlots(raw);
+  const fromSidecar = sidecar
+    ? sidecar.map(s => {
+        const norm = s.x <= 1 && s.y <= 1 && s.w <= 1 && s.h <= 1;
+        const k = norm ? [raw.width, raw.height] : [1, 1];
+        return { x: Math.round(s.x * k[0]), y: Math.round(s.y * k[1]), w: Math.round(s.w * k[0]), h: Math.round(s.h * k[1]) };
+      })
+    : null;
+  if (fromSidecar) detected.slots = fromSidecar;
   const auto = detected.slots.map(s => ({ x: s.x, y: s.y, w: s.w, h: s.h }));
   const manual = Array.isArray(override?.slots) && override.slots.length ? override.slots : null;
   const slots = manual
@@ -253,7 +312,7 @@ async function processFrame(file, override) {
     manual: !!manual
   };
   await fs.writeFile(metaPath, JSON.stringify(meta));
-  return { ...meta, id, file: file.name, overlayPath, thumbPath };
+  return { ...meta, id, file: file.name, overlayPath, thumbPath, sourcePath };
 }
 
 async function processSticker(file, opts) {
@@ -274,19 +333,21 @@ async function processSticker(file, opts) {
 }
 
 export async function loadFrames(overrides = {}, force = false) {
-  const files = await listDir(config.frameDir, IMAGE_EXT);
+  const files = await listFrameFiles();
   const sig = signature(files) + JSON.stringify(overrides);
   if (!force && sig === state.frames.sig) return state.frames.list;
   if (pending.frames && !force) return pending.frames;
   pending.frames = (async () => {
     const list = [];
     for (const f of files) {
-      const id = idFor(f.name);
+      const id = idFor(f.idKey || f.name);
+      const o = overrides[id] || {};
+      const mode = o.mode === 'newspaper' || o.mode === 'normal' ? o.mode : f.folderMode;
       try {
-        const fr = await processFrame(f, overrides[id]);
-        list.push({ ...fr, name: overrides[id]?.name || prettyName(f.name), enabled: overrides[id]?.enabled !== false, order: overrides[id]?.order ?? 999, mode: overrides[id]?.mode === 'newspaper' ? 'newspaper' : 'normal' });
+        const fr = await processFrame(f, o);
+        list.push({ ...fr, name: o.name || prettyName(f.base || f.name), enabled: o.enabled !== false, order: o.order ?? 999, mode, folderMode: f.folderMode });
       } catch (err) {
-        list.push({ id, file: f.name, name: prettyName(f.name), error: 'อ่านไฟล์ไม่ได้', enabled: false, slots: [], autoSlots: [], width: 0, height: 0, order: 999, mode: 'normal' });
+        list.push({ id, file: f.name, name: prettyName(f.base || f.name), error: 'อ่านไฟล์ไม่ได้', enabled: false, slots: [], autoSlots: [], width: 0, height: 0, order: 999, mode, folderMode: f.folderMode });
       }
     }
     list.sort((a, b) => a.order - b.order || a.file.localeCompare(b.file, 'th', { numeric: true }));
@@ -335,13 +396,22 @@ export function safeUploadName(original, exts) {
   return `${base}${ext}`;
 }
 
-export async function saveAssetUpload(kind, originalName, buffer) {
-  const dir = kind === 'frames' ? config.frameDir : config.stickerDir;
+export async function saveAssetUpload(kind, originalName, buffer, mode = 'normal') {
+  let dir = kind === 'frames' ? config.frameDir : config.stickerDir;
+  if (kind === 'frames') {
+    const sub = mode === 'newspaper' ? 'newspaper' : 'normal';
+    const subDir = path.join(config.frameDir, sub);
+    if (mode === 'newspaper' || fss.existsSync(subDir)) {
+      await fs.mkdir(subDir, { recursive: true });
+      dir = subDir;
+    }
+  }
   const exts = kind === 'frames' ? IMAGE_EXT : STICKER_EXT;
   const name = safeUploadName(originalName, exts);
   if (!name) throw Object.assign(new Error('ชนิดไฟล์ไม่รองรับ'), { status: 400 });
   const meta = await sharp(buffer, { failOn: 'error' }).metadata().catch(() => null);
-  if (!meta || !['png', 'jpeg', 'webp', 'gif'].includes(meta.format)) throw Object.assign(new Error('ไฟล์รูปไม่ถูกต้อง'), { status: 400 });
+  const formats = kind === 'frames' ? ['png', 'jpeg', 'webp', 'svg'] : ['png', 'jpeg', 'webp', 'gif'];
+  if (!meta || !formats.includes(meta.format)) throw Object.assign(new Error('ไฟล์รูปไม่ถูกต้อง'), { status: 400 });
   if ((meta.width || 0) > 8000 || (meta.height || 0) > 8000) throw Object.assign(new Error('รูปใหญ่เกินไป'), { status: 400 });
   let finalName = name;
   let n = 1;
@@ -350,17 +420,20 @@ export async function saveAssetUpload(kind, originalName, buffer) {
     finalName = `${p.name} (${++n})${p.ext}`;
   }
   await fs.writeFile(path.join(dir, finalName), buffer, { flag: 'wx' });
-  return { id: idFor(finalName), file: finalName };
+  const rel = path.relative(kind === 'frames' ? config.frameDir : config.stickerDir, path.join(dir, finalName)).split(path.sep).join('/');
+  const newsSub = kind === 'frames' && rel.includes('/') && folderModeOf(rel.split('/')[0]) === 'newspaper';
+  return { id: idFor(newsSub ? rel : finalName), file: rel };
 }
 
 export async function deleteAssetFile(kind, id) {
   const item = kind === 'frames' ? frameById(id) : stickerById(id);
   if (!item) return false;
   const dir = kind === 'frames' ? config.frameDir : config.stickerDir;
+  const root = path.resolve(dir);
   const target = path.resolve(dir, item.file);
-  if (path.dirname(target) !== path.resolve(dir)) return false;
+  if (!target.startsWith(root + path.sep)) return false;
   const trash = path.join(dir, '.deleted');
   await fs.mkdir(trash, { recursive: true });
-  await fs.rename(target, path.join(trash, `${Date.now()}-${item.file}`));
+  await fs.rename(target, path.join(trash, `${Date.now()}-${path.basename(item.file)}`));
   return true;
 }

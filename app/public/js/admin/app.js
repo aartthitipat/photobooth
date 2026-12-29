@@ -438,9 +438,11 @@ async function uploadAsset(kind, input) {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
-  if (file.size > 20 * 1024 * 1024) return toast('ไฟล์ใหญ่เกิน 20 MB', 'error');
+  if (file.size > 40 * 1024 * 1024) return toast('ไฟล์ใหญ่เกิน 40 MB', 'error');
   const fd = new FormData();
+  if (kind === 'frames') fd.append('mode', $('#frameUploadMode').value);
   fd.append('file', file);
+  if (kind === 'frames' && /\.svg$/i.test(file.name)) toast('กำลังแปลงไฟล์ SVG อาจใช้เวลาสักครู่…');
   try {
     await call(`/api/admin/${kind}`, { method: 'POST', body: fd });
     toast('อัปโหลดแล้ว');

@@ -76,6 +76,38 @@ const local = {
   }
 };
 
+function newsAvailable() {
+  return S.settings.enableNewspaper !== false && S.frames.some(f => f.mode === 'newspaper');
+}
+
+function syncHomeCards() {
+  const news = newsAvailable();
+  $('#btnStart').hidden = news && S.mode === 'newspaper';
+  $('#btnNews').hidden = !news || S.mode !== 'newspaper';
+  $('#btnChangeMode').hidden = !news;
+  $('#modeTitle').textContent = S.mode === 'newspaper' ? 'โหมดหนังสือพิมพ์' : 'โหมดปกติ';
+}
+
+function attachChooseVideos() {
+  for (const v of $$('.choose-video')) {
+    if (camera.stream && v.srcObject !== camera.stream) v.srcObject = camera.stream;
+    v.classList.toggle('mirror', local.mirror);
+    v.play().catch(() => {});
+  }
+}
+
+function goChooser() {
+  if (!newsAvailable()) {
+    S.mode = 'normal';
+    return goHome();
+  }
+  resetSession();
+  S.mode = 'normal';
+  closeDialogs();
+  setView('choose');
+  attachChooseVideos();
+}
+
 function framesFor(mode) {
   return S.frames.filter(f => (f.mode || 'normal') === mode);
 }
@@ -123,7 +155,11 @@ async function bootstrap() {
   $('#homeTitle').textContent = S.settings.eventName || 'Photo Booth';
   $('#welcomeText').textContent = S.settings.welcomeText || 'แตะเพื่อเริ่มถ่ายภาพ';
   $('#howCount').textContent = `ถ่าย ${Number(S.settings.shotMultiplier) || 2} เท่าของช่อง เลือกรูปลงกรอบ แต่งหน้าใส ติดสติกเกอร์`;
-  $('#btnNews').hidden = S.settings.enableNewspaper === false || !S.frames.some(f => f.mode === 'newspaper');
+  $('#chooseEvent').textContent = S.settings.eventName || 'Photo Booth';
+  $('#chooseNormalDesc').textContent = `ถ่าย ${Number(S.settings.shotMultiplier) || 2} เท่าของช่อง เลือกรูปลงกรอบ แต่งหน้าใส ติดสติกเกอร์`;
+  $('#chooseNewsDate').textContent = `ฉบับพิเศษ · ${new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  if (S.mode === 'newspaper' && !newsAvailable()) S.mode = 'normal';
+  syncHomeCards();
   document.title = `${S.settings.eventName} · Photo Booth`;
   const normal = framesFor('normal');
   if (!normal.length) {
@@ -161,6 +197,7 @@ function updateCamStatus() {
   pill.querySelector('span').textContent = camera.ready ? 'กล้องพร้อม' : camera.error ? 'กล้องไม่พร้อม' : 'กำลังเปิดกล้อง';
   if (camera.ready) hideStageMsg();
   else if (camera.error && ['home', '1'].includes(S.view)) showStageMsg(camera.error, true);
+  if (S.view === 'choose') attachChooseVideos();
   if (S.view === '2') {
     attachShootVideo();
     $('#shootMsg').hidden = camera.ready;
@@ -239,10 +276,9 @@ function setView(v) {
   $('#stickerTools').hidden = !(v === '4' && editor.selected);
   S.lastInput = Date.now();
   S.dirty = true;
-  if (v !== '2') {
-    $('#shootVideo').pause();
-    fitStage();
-  }
+  if (v !== '2') $('#shootVideo').pause();
+  if (v !== 'choose') $$('.choose-video').forEach(x => x.pause());
+  if (v !== '2' && v !== 'choose') fitStage();
   if (['home', '1', '2'].includes(v)) updateCamStatus();
   else hideStageMsg();
 }
@@ -389,10 +425,16 @@ function resetSession() {
 
 function goHome() {
   resetSession();
-  S.mode = 'normal';
   closeDialogs();
+  syncHomeCards();
   setView('home');
-  bootstrap().then(() => { S.dirty = true; });
+  bootstrap().then(async () => {
+    const pool = framesFor(S.mode);
+    if (pool.length && !pool.some(f => f.id === S.frameId)) S.frameId = pool[0].id;
+    await ensureAsset(S.frameId).catch(() => {});
+    if (S.view === 'home') setView('home');
+    S.dirty = true;
+  });
 }
 
 function closeDialogs() {
@@ -1145,21 +1187,22 @@ async function fillCameraList() {
 }
 
 function bindLongPress() {
-  const brand = $('#brand');
-  let timer = null;
-  const cancel = () => {
-    clearTimeout(timer);
-    brand.classList.remove('holding');
-  };
-  brand.addEventListener('pointerdown', () => {
-    brand.classList.add('holding');
-    timer = setTimeout(() => {
-      cancel();
-      openSettings();
-    }, 2000);
-  });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => brand.addEventListener(ev, cancel));
-  brand.addEventListener('contextmenu', e => e.preventDefault());
+  for (const brand of [$('#brand'), $('#chooseHead')]) {
+    let timer = null;
+    const cancel = () => {
+      clearTimeout(timer);
+      brand.classList.remove('holding');
+    };
+    brand.addEventListener('pointerdown', () => {
+      brand.classList.add('holding');
+      timer = setTimeout(() => {
+        cancel();
+        openSettings();
+      }, 2000);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => brand.addEventListener(ev, cancel));
+    brand.addEventListener('contextmenu', e => e.preventDefault());
+  }
   window.addEventListener('keydown', e => {
     if (e.ctrlKey && e.shiftKey && (e.key === 'S' || e.key === 's')) {
       e.preventDefault();
@@ -1214,13 +1257,16 @@ function bind() {
     runShoot();
   });
   $('#btnNewsUse').addEventListener('click', enterOutput);
-  canvas.addEventListener('click', () => { if (S.view === 'home') goStep1(); });
+  canvas.addEventListener('click', () => { if (S.view === 'home') goMode(S.mode); });
   $('#btnHome').addEventListener('click', async () => {
-    if (S.view === 'home') return;
+    if (S.view === 'home') return goChooser();
     if (S.shots.length && S.view !== '5' && !(await confirmBox('รูปที่ถ่ายไว้จะหายไป ต้องการกลับหน้าแรกไหม?', 'กลับหน้าแรก'))) return;
-    goHome();
+    goChooser();
   });
-  $('#back1').addEventListener('click', goHome);
+  $('#btnChangeMode').addEventListener('click', goChooser);
+  $('#chooseNormal').addEventListener('click', () => goMode('normal'));
+  $('#chooseNews').addEventListener('click', () => goMode('newspaper'));
+  $('#back1').addEventListener('click', goChooser);
   $('#next1').addEventListener('click', async () => {
     if (S.lock || S.view !== '1') return;
     S.lock = true;
@@ -1244,7 +1290,7 @@ function bind() {
     $('#countdown').hidden = true;
     S.shots = [];
     S.thumbs = [];
-    if (S.mode === 'newspaper' && framesFor('newspaper').length <= 1) return goHome();
+    if (S.mode === 'newspaper' && framesFor('newspaper').length <= 1) return goChooser();
     renderFrameGrid();
     setView('1');
   });
@@ -1334,6 +1380,7 @@ function bind() {
   $('#optMirror').addEventListener('change', e => {
     local.mirror = e.target.checked;
     $('#shootVideo').classList.toggle('mirror', local.mirror);
+    $$('.choose-video').forEach(v => v.classList.toggle('mirror', local.mirror));
   });
   $('#optSound').addEventListener('change', e => {
     local.sound = e.target.checked;
@@ -1370,6 +1417,7 @@ async function init() {
   setView('home');
   requestAnimationFrame(loop);
   const ok = await bootstrap();
+  if (ok && newsAvailable()) setView('choose');
   updateCamStatus();
   await camera.start();
   if (ok) updateCamStatus();

@@ -100,10 +100,11 @@
           <div><p class="eyebrow">เทมเพลต</p><h1 id="h-frames">กรอบรูป</h1><p class="muted small" id="framesDir"></p></div>
           <div class="row">
             <button class="btn sm" id="btnRescan" type="button"><svg class="i"><use href="/icons/sprite.svg#refresh"></use></svg>สแกนโฟลเดอร์ใหม่</button>
-            <label class="btn sm primary"><svg class="i"><use href="/icons/sprite.svg#upload"></use></svg>เพิ่มกรอบ<input type="file" id="frameUpload" accept="image/png,image/jpeg,image/webp" hidden></label>
+            <select class="input sm" id="frameUploadMode" aria-label="โหมดของกรอบที่จะเพิ่ม"><option value="normal">กรอบโหมดปกติ</option><option value="newspaper">กรอบหนังสือพิมพ์</option></select>
+            <label class="btn sm primary"><svg class="i"><use href="/icons/sprite.svg#upload"></use></svg>เพิ่มกรอบ<input type="file" id="frameUpload" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" hidden></label>
           </div>
         </header>
-        <p class="hint glass">ระบบหาช่องรูปให้อัตโนมัติจากพื้นที่สีขาว สีดำ หรือพื้นที่โปร่งใสในกรอบ ถ้าตำแหน่งไม่ตรง กด “แก้ช่องรูป” เพื่อลากกำหนดเองได้ · กรอบหนังสือพิมพ์: อัปโหลดแล้วเลือก “ใช้กับโหมด: หนังสือพิมพ์” ที่การ์ด (โหมดหนังสือพิมพ์จะใช้เฉพาะกรอบหนังสือพิมพ์ ถ้ายังไม่มี ปุ่มโหมดนี้จะไม่แสดงที่หน้าตู้)</p>
+        <p class="hint glass">ระบบหาช่องรูปให้อัตโนมัติจากพื้นที่สีขาว สีดำ หรือพื้นที่โปร่งใสในกรอบ ถ้าตำแหน่งไม่ตรง กด “แก้ช่องรูป” เพื่อลากกำหนดเองได้ · กรอบในโฟลเดอร์ frame\normal เป็นโหมดปกติ และ frame\newspaper เป็นโหมดหนังสือพิมพ์ (รองรับ PNG, JPG, WEBP, SVG) ถ้ายังไม่มีกรอบหนังสือพิมพ์ ปุ่มโหมดนี้จะไม่แสดงที่หน้าตู้</p>
         <div class="asset-grid" id="frameList"></div>
       </section>
 

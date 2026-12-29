@@ -61,8 +61,8 @@
           <p class="eyebrow" id="homeEyebrow">Photo Booth</p>
           <h1 class="hero" id="homeTitle">Photo Booth</h1>
           <p class="lead" id="welcomeText">แตะเพื่อเริ่มถ่ายภาพ</p>
-          <p class="mode-title">เลือกแบบที่อยากถ่าย</p>
-          <div class="mode-grid" role="group" aria-label="เลือกโหมดถ่ายภาพ">
+          <p class="mode-title" id="modeTitle">เลือกแบบที่อยากถ่าย</p>
+          <div class="mode-grid" role="group" aria-label="โหมดถ่ายภาพ">
             <button class="mode-card" id="btnStart" type="button">
               <span class="mode-art normal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
               <span class="mode-text">
@@ -82,6 +82,7 @@
           </div>
         </div>
         <div class="view-foot">
+          <button class="btn ghost block" id="btnChangeMode" type="button" hidden><svg class="i"><use href="/icons/sprite.svg#arrow-left"></use></svg>เปลี่ยนแบบการถ่าย</button>
           <p class="muted small center">นับถอยหลังแล้วถ่ายอัตโนมัติ · พิมพ์ได้ทันที · สแกน QR รับรูปเข้ามือถือ</p>
         </div>
       </section>
@@ -215,6 +216,37 @@
       </section>
     </aside>
   </main>
+
+  <section class="choose-view" id="chooseView" aria-label="เลือกแบบที่อยากถ่าย">
+    <button class="choose-half normal" id="chooseNormal" type="button">
+      <video class="choose-video" playsinline muted autoplay aria-hidden="true"></video>
+      <span class="choose-shade" aria-hidden="true"></span>
+      <span class="choose-body">
+        <span class="choose-art" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="choose-kicker">PHOTO BOOTH</span>
+        <span class="choose-title">ถ่ายแบบปกติ</span>
+        <span class="choose-desc" id="chooseNormalDesc">ถ่ายหลายรูป เลือกรูปลงกรอบ แต่งหน้าใส ติดสติกเกอร์</span>
+        <span class="choose-cta">เริ่มถ่าย<svg class="i"><use href="/icons/sprite.svg#arrow-right"></use></svg></span>
+      </span>
+    </button>
+    <button class="choose-half news" id="chooseNews" type="button">
+      <video class="choose-video" playsinline muted autoplay aria-hidden="true"></video>
+      <span class="choose-shade" aria-hidden="true"></span>
+      <span class="choose-body">
+        <span class="paper-rule" aria-hidden="true"></span>
+        <span class="choose-kicker" id="chooseNewsDate">ฉบับพิเศษ</span>
+        <span class="choose-title">หนังสือพิมพ์</span>
+        <span class="paper-rule thin" aria-hidden="true"></span>
+        <span class="choose-desc">ขาวดำคม ถ่าย 1 รูป ถ่ายใหม่ได้จนกว่าจะพอใจ</span>
+        <span class="choose-cta">เริ่มถ่าย<svg class="i"><use href="/icons/sprite.svg#arrow-right"></use></svg></span>
+      </span>
+    </button>
+    <header class="choose-head" id="chooseHead">
+      <span class="choose-event" id="chooseEvent">Photo Booth</span>
+      <span class="choose-ask">เลือกแบบที่อยากถ่าย</span>
+    </header>
+    <span class="choose-or" aria-hidden="true">หรือ</span>
+  </section>
 
   <section class="shoot-view" id="shootView" aria-label="ถ่ายภาพ">
     <video id="shootVideo" class="shoot-video" playsinline muted autoplay></video>
