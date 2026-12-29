@@ -8,6 +8,7 @@ import { loadFrames, loadStickers } from './assets.js';
 import { purgeExpired, shareBase } from './sessions.js';
 import { publicOnlyGate, localOnly, limiters } from './security.js';
 import { ensureModels } from './models.js';
+import { loadDrive, startDriveWorker } from './drive.js';
 import { paths } from './config.js';
 import { kioskRouter, printCss } from './routes/kiosk.js';
 import { adminRouter } from './routes/admin.js';
@@ -102,11 +103,12 @@ app.use((err, req, res, next) => {
   res.status(status).type('text/plain').send(msg);
 });
 
+await loadDrive();
 const server = app.listen(config.port, config.host, async () => {
   console.log(`Photo Booth พร้อมใช้งาน`);
   console.log(`  หน้าตู้      http://localhost:${config.port}`);
   console.log(`  หลังบ้าน     http://localhost:${config.port}/admin`);
-  console.log(`  ลิงก์ QR     ${shareBase()}/p/…`);
+  console.log(getDb().settings.shareTarget === 'drive' ? '  ลิงก์ QR     Google Drive' : `  ลิงก์ QR     ${shareBase()}/p/…`);
   console.log(`  กรอบรูป     ${config.frameDir}`);
   console.log(`  สติกเกอร์   ${config.stickerDir}`);
   console.log(`  เก็บรูปที่   ${config.dataDir}`);
@@ -114,6 +116,7 @@ const server = app.listen(config.port, config.host, async () => {
   const [f, s] = await Promise.all([loadFrames(db.frames), loadStickers(db.stickers)]);
   console.log(`  พบกรอบ ${f.length} แบบ (${f.filter(x => x.slots?.length).length} แบบใช้ได้), สติกเกอร์ ${s.length} ชิ้น`);
   ensureModels().catch(() => {});
+  startDriveWorker();
 });
 server.requestTimeout = 120000;
 server.headersTimeout = 30000;

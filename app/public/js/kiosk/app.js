@@ -1000,6 +1000,8 @@ async function enterOutput() {
   $('#copies').textContent = String(S.copies);
   $('#printCard').hidden = !S.settings.enablePrint;
   $('#qrCard').hidden = true;
+  $('#qrImg').removeAttribute('src');
+  $('#qrHint').textContent = '';
   $('#printStatus').textContent = '';
   const status = $('#saveStatus');
   status.className = 'save-status';
@@ -1009,6 +1011,45 @@ async function enterOutput() {
   if (run !== S.run) return;
   S.finalUrl = URL.createObjectURL(photoBlob);
   upload(photoBlob, run);
+}
+
+async function waitDrive(res, run) {
+  const card = $('#qrCard');
+  const hint = $('#qrHint');
+  card.hidden = false;
+  card.classList.add('wait');
+  $('#qrImg').removeAttribute('src');
+  $('#qrExpire').hidden = true;
+  hint.textContent = 'กำลังอัปรูปขึ้น Google Drive…';
+  const started = Date.now();
+  let fallbackShown = false;
+  while (run === S.run) {
+    let st = null;
+    try {
+      st = await api(`/api/sessions/${res.id}/share`);
+    } catch {}
+    if (run !== S.run) return;
+    if (st?.qr) {
+      card.classList.remove('wait');
+      $('#qrImg').src = `${st.qr}&t=${Date.now()}`;
+      hint.textContent = st.gif ? 'สแกนเปิดรูปและ GIF ใน Google Drive' : 'สแกนเปิดรูปใน Google Drive แล้วกดดาวน์โหลด';
+      $('#qrExpire').hidden = false;
+      $('#qrExpire').textContent = 'เก็บไว้ใน Google Drive';
+      return;
+    }
+    const late = Date.now() - started > 45000 || (st && st.drive === 'error' && st.tries >= 2);
+    if (late && !fallbackShown) {
+      fallbackShown = true;
+      if (st?.fallbackQr) {
+        card.classList.remove('wait');
+        $('#qrImg').src = `${st.fallbackQr}&t=${Date.now()}`;
+        hint.textContent = 'อินเทอร์เน็ตช้า ใช้ลิงก์สำรองนี้ไปก่อน รูปจะขึ้น Google Drive ให้ภายหลัง';
+      } else {
+        hint.textContent = 'ยังอัปขึ้น Google Drive ไม่ได้ (เช็กอินเทอร์เน็ต) ระบบจะลองใหม่เอง รอสักครู่หรือแจ้งเจ้าหน้าที่';
+      }
+    }
+    await sleep(fallbackShown ? 4000 : 1500);
+  }
 }
 
 async function upload(photoBlob, run) {
@@ -1044,9 +1085,12 @@ async function upload(photoBlob, run) {
     S.session = res;
     status.classList.add('done');
     status.querySelector('p').textContent = 'บันทึกรูปเรียบร้อย';
-    if (res.qr && S.settings.enableQr) {
+    if (res.drive && S.settings.enableQr) waitDrive(res, run);
+    else if (res.qr && S.settings.enableQr) {
+      $('#qrCard').classList.remove('wait');
       $('#qrHint').textContent = res.gif ? 'เปิดกล้องมือถือแล้วสแกน ได้ทั้งรูปและ GIF' : 'เปิดกล้องมือถือแล้วสแกน รับรูปได้ทันที';
       $('#qrImg').src = res.qr;
+      $('#qrExpire').hidden = false;
       $('#qrExpire').textContent = `ใช้ได้ถึง ${fmtDate(res.expiresAt)}`;
       $('#qrCard').hidden = false;
     }

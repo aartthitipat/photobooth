@@ -1,4 +1,5 @@
 import { modelStatus } from '../models.js';
+import { queueSession } from '../drive.js';
 import express from 'express';
 import multer from 'multer';
 import QRCode from 'qrcode';
@@ -71,10 +72,12 @@ export function kioskRouter() {
     } catch {}
     const frame = frameById(String(frameId || ''));
     const s = await createSession({ files: req.files || {}, metaRaw: req.body.meta, frame });
+    const drive = db.settings.enableQr && queueSession(s);
     res.status(201).json({
       id: s.id,
-      shareUrl: db.settings.enableQr ? shareUrl(s) : null,
-      qr: db.settings.enableQr ? `/api/sessions/${s.id}/qr.svg` : null,
+      shareUrl: db.settings.enableQr && !drive ? shareUrl(s) : null,
+      qr: db.settings.enableQr && !drive ? `/api/sessions/${s.id}/qr.svg` : null,
+      drive: drive ? s.drive.status : null,
       gif: !!s.gif,
       expiresAt: s.expiresAt
     });
@@ -83,8 +86,24 @@ export function kioskRouter() {
   r.get('/sessions/:id/qr.svg', async (req, res) => {
     const s = findSession(req.params.id);
     if (!s) return res.sendStatus(404);
-    const svg = await QRCode.toString(shareUrl(s), { type: 'svg', errorCorrectionLevel: 'M', margin: 1, color: { dark: '#111111', light: '#00000000' } });
+    const link = !req.query.local && s.drive?.status === 'done' && s.drive.link ? s.drive.link : shareUrl(s);
+    const svg = await QRCode.toString(link, { type: 'svg', errorCorrectionLevel: 'M', margin: 1, color: { dark: '#111111', light: '#00000000' } });
     res.type('image/svg+xml').set('Cache-Control', 'no-store').send(svg);
+  });
+
+  r.get('/sessions/:id/share', (req, res) => {
+    const s = findSession(req.params.id);
+    if (!s) return res.sendStatus(404);
+    const d = s.drive || null;
+    const st = getDb().settings;
+    res.set('Cache-Control', 'no-store').json({
+      drive: d ? d.status : null,
+      tries: d?.tries || 0,
+      error: d?.error || '',
+      qr: d?.status === 'done' ? `/api/sessions/${s.id}/qr.svg?d=1` : null,
+      fallbackQr: st.publicBaseUrl ? `/api/sessions/${s.id}/qr.svg?local=1` : null,
+      gif: !!s.gif
+    });
   });
 
   r.post('/sessions/:id/print', express.json({ limit: '2kb' }), (req, res) => {

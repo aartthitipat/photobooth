@@ -225,7 +225,24 @@ async function openSession(id) {
     ['ลิงก์', s.purged ? 'ลบไฟล์แล้ว' : s.expired ? `หมดอายุ ${fmtDate(s.expiresAt)}` : `ใช้ได้ถึง ${fmtDate(s.expiresAt)}`],
     ['ขนาดไฟล์', fmtBytes(s.bytes)]
   ];
-  $('#sdInfo').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
+  const DRIVE_LABEL = { pending: 'รออัปโหลด', uploading: 'กำลังอัปโหลด', done: 'อัปแล้ว', error: 'อัปไม่สำเร็จ' };
+  const dd = el('dd');
+  if (s.drive?.status === 'done' && s.drive.link) dd.append(el('a', { href: s.drive.link, target: '_blank', rel: 'noopener noreferrer', text: 'เปิดใน Google Drive' }));
+  else dd.append(s.drive ? `${DRIVE_LABEL[s.drive.status] || s.drive.status}${s.drive.error ? ` · ${s.drive.error}` : ''}` : 'ไม่ได้ส่งขึ้น Drive');
+  if (!s.purged && s.drive?.status !== 'done') {
+    const b = el('button', { class: 'btn sm ghost', type: 'button', text: s.drive ? 'ลองอัปใหม่' : 'ส่งขึ้น Drive' });
+    b.addEventListener('click', async () => {
+      try {
+        await call(`/api/admin/sessions/${id}/drive`, { method: 'POST' });
+        toast('เข้าคิวอัปโหลดแล้ว');
+        setTimeout(() => openSession(id), 2500);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+    dd.append(' ', b);
+  }
+  $('#sdInfo').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]), el('dt', { text: 'Google Drive' }), dd);
   $('#sdFiles').replaceChildren(...s.files.map(f => el('a', { class: 'btn sm ghost', href: `/api/admin/sessions/${id}/file/${f}?dl=1`, download: '' }, icon('download'), f)));
   $('#sdCopy').onclick = async () => {
     try {
@@ -461,8 +478,26 @@ async function loadSettings() {
     if (input.type === 'checkbox') input.checked = !!st[input.name];
     else input.value = st[input.name] ?? '';
   }
-  $('#shareBaseInfo').textContent = `ตอนนี้ QR จะลิงก์ไปที่ ${st.shareBase}/p/…`;
+  $('#shareBaseInfo').textContent = st.shareTarget === 'drive' ? 'ตอนนี้ QR จะลิงก์ไปที่ Google Drive (ลิงก์นี้ใช้เป็นลิงก์สำรองตอนเน็ตช้า)' : `ตอนนี้ QR จะลิงก์ไปที่ ${st.shareBase}/p/…`;
   $('#sideEvent').textContent = st.eventName;
+  loadDrive();
+}
+
+async function loadDrive() {
+  const d = await call('/api/admin/google').catch(() => null);
+  if (!d) return;
+  const badge = $('#driveBadge');
+  badge.className = `badge ${d.connected ? 'ok' : d.configured ? 'warn' : ''}`;
+  badge.textContent = d.connected ? 'เชื่อมต่อแล้ว' : d.configured ? 'ยังไม่ได้เชื่อมต่อบัญชี' : 'ยังไม่ได้ตั้งค่า';
+  $('#driveInfo').textContent = d.connected
+    ? `บัญชี ${d.email || d.name || 'Google'} · รูปจะขึ้นโฟลเดอร์ “${cache.settings?.driveFolderName || 'Photo Booth'}” แยกตามวัน${cache.settings?.shareTarget === 'drive' ? '' : ' (เปิดใช้โดยเลือก “ที่เก็บรูปสำหรับ QR: Google Drive” ด้านบน)'}`
+    : `เชื่อมต่อบัญชี Google เพื่อให้รูปขึ้น Drive และ QR เปิดรูปจาก Drive ได้${d.local ? '' : ' · ต้องกดเชื่อมต่อจากเครื่องที่รันตู้ (localhost)'}`;
+  if (document.activeElement !== $('#driveClientId')) $('#driveClientId').value = d.clientId;
+  $('#driveSecret').placeholder = d.secretSet ? 'บันทึกไว้แล้ว (เว้นว่างได้ถ้าไม่เปลี่ยน)' : 'GOCSPX-…';
+  $('#driveConnect').disabled = !d.configured;
+  $('#driveConnect').lastChild.textContent = d.connected ? 'เชื่อมต่อใหม่' : 'เชื่อมต่อบัญชี Google';
+  $('#driveDisconnect').hidden = !d.connected;
+  $('#driveQueue').textContent = d.pending ? `รออัปขึ้น Drive ${d.pending} ชุด${d.lastError ? ` · ล่าสุด: ${d.lastError}` : ''}` : d.lastError ? `ล่าสุด: ${d.lastError}` : '';
 }
 
 async function saveSettings(e) {
@@ -509,6 +544,30 @@ async function loadAudit() {
 
 function bind() {
   $('#authForm').addEventListener('submit', onAuth);
+  $('#driveSave').addEventListener('click', async () => {
+    try {
+      await call('/api/admin/google/client', { method: 'PUT', body: { clientId: $('#driveClientId').value, clientSecret: $('#driveSecret').value } });
+      $('#driveSecret').value = '';
+      toast('บันทึก Client แล้ว');
+      loadDrive();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+  $('#driveConnect').addEventListener('click', async () => {
+    try {
+      const r = await call('/api/admin/google/connect', { method: 'POST' });
+      location.href = r.url;
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+  $('#driveDisconnect').addEventListener('click', async () => {
+    if (!(await confirmBox('ยกเลิกการเชื่อมต่อ Google Drive? รูปใหม่จะไม่ขึ้น Drive จนกว่าจะเชื่อมต่ออีกครั้ง', 'ยกเลิกการเชื่อมต่อ'))) return;
+    await call('/api/admin/google/disconnect', { method: 'POST' });
+    toast('ยกเลิกการเชื่อมต่อแล้ว');
+    loadDrive();
+  });
   window.addEventListener('hashchange', () => { if (!$('#app').hidden) route(); });
   $('#btnLogout').addEventListener('click', async () => {
     await call('/api/admin/logout', { method: 'POST' }).catch(() => {});
@@ -569,6 +628,11 @@ async function init() {
   bind();
   try {
     const st = await api('/api/admin/status');
+    const g = new URLSearchParams(location.search).get('google');
+    if (g) {
+      history.replaceState(null, '', `/admin${location.hash}`);
+      setTimeout(() => toast(g === 'ok' ? 'เชื่อมต่อ Google Drive แล้ว' : g === 'denied' ? 'ยกเลิกการเชื่อมต่อ Google' : 'เชื่อมต่อ Google Drive ไม่สำเร็จ ลองใหม่อีกครั้ง', g === 'ok' ? 'info' : 'error', 5000), 400);
+    }
     if (st.loggedIn) {
       csrf = st.csrf;
       enterApp();

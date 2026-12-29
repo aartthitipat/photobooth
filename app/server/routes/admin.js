@@ -5,6 +5,7 @@ import multer from 'multer';
 import { getDb, save, audit, readAuth, writeAuth, defaultSettings } from '../store.js';
 import { loadFrames, loadStickers, frameById, stickerById, saveAssetUpload, deleteAssetFile } from '../assets.js';
 import { findSession, deleteSession, fileOf, shareUrl, shareBase } from '../sessions.js';
+import { driveStatus, setClient, authUrl, finishAuth, disconnect, retrySession } from '../drive.js';
 import {
   hashSecret, verifySecret, createAdminSession, destroyAdminSession, destroyAllAdminSessions, getAdminSession,
   requireAdmin, clientIp, isLoopback, limiters, loginGuard, loginFailed, loginSucceeded
@@ -34,7 +35,9 @@ const SETTINGS_SCHEMA = {
   deleteExpiredFiles: ['bool'],
   defaultPreset: ['enum', ['none', 'warmfilm', 'tealorange', 'korean', 'fuji', 'summer', 'vintage', 'cool', 'mono', 'mononoir']],
   defaultBeauty: ['enum', ['off', 'natural', 'strong']],
-  enableNewspaper: ['bool']
+  enableNewspaper: ['bool'],
+  shareTarget: ['enum', ['local', 'drive']],
+  driveFolderName: ['string', 80]
 };
 
 function bad(res, msg, code = 400) {
@@ -100,6 +103,7 @@ function summary(s) {
     purged: s.purged,
     bytes: s.bytes,
     shareUrl: shareUrl(s),
+    drive: s.drive ? { status: s.drive.status, link: s.drive.link || '', error: s.drive.error || '' } : null,
     thumb: `/api/admin/sessions/${s.id}/file/thumb.webp`
   };
 }
@@ -207,6 +211,27 @@ export function adminRouter() {
     res.json({ ok: true });
   });
 
+  r.get('/google/callback', async (req, res) => {
+    const back = String(req.query.state || '').split('.')[1] || '';
+    let origin = '';
+    try {
+      origin = Buffer.from(back, 'base64url').toString('utf8');
+      if (!/^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d{2,5}$/.test(origin)) origin = '';
+    } catch {
+      origin = '';
+    }
+    const to = msg => res.redirect(`${origin}/admin?google=${encodeURIComponent(msg)}#settings`);
+    if (req.query.error) return to(req.query.error === 'access_denied' ? 'denied' : 'error');
+    try {
+      await finishAuth(req.query.code, String(req.query.state || '').split('.')[0]);
+      audit('drive_connected', {}, clientIp(req));
+      to('ok');
+    } catch (err) {
+      console.log('  Google Drive:', err.message);
+      to('error');
+    }
+  });
+
   r.use(requireAdmin);
 
   r.post('/password', json, async (req, res) => {
@@ -244,8 +269,8 @@ export function adminRouter() {
   });
 
   r.get('/sessions/export.csv', (req, res) => {
-    const rows = [['id', 'created', 'mode', 'frame', 'shots', 'preset', 'stickers', 'gif', 'prints', 'views', 'downloads', 'duration_sec', 'expires']];
-    for (const s of getDb().sessions) rows.push([s.id, new Date(s.createdAt).toISOString(), s.mode || 'normal', s.frameName, s.shots, s.preset, s.stickers, s.gif ? 1 : 0, s.prints, s.views, s.downloads, Math.round(s.durationMs / 1000), new Date(s.expiresAt).toISOString()]);
+    const rows = [['id', 'created', 'mode', 'drive_link', 'frame', 'shots', 'preset', 'stickers', 'gif', 'prints', 'views', 'downloads', 'duration_sec', 'expires']];
+    for (const s of getDb().sessions) rows.push([s.id, new Date(s.createdAt).toISOString(), s.mode || 'normal', s.drive?.link || '', s.frameName, s.shots, s.preset, s.stickers, s.gif ? 1 : 0, s.prints, s.views, s.downloads, Math.round(s.durationMs / 1000), new Date(s.expiresAt).toISOString()]);
     const csv = '\ufeff' + rows.map(r => r.map(v => {
       let t = String(v ?? '');
       if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
@@ -288,6 +313,52 @@ export function adminRouter() {
     save();
     audit('link_revoked', { session: s.id }, clientIp(req));
     res.json(summary(s));
+  });
+
+  r.post('/sessions/:id/drive', (req, res) => {
+    const s = findSession(req.params.id);
+    if (!s) return res.sendStatus(404);
+    if (s.purged) return bad(res, 'ไฟล์ถูกลบไปแล้ว');
+    try {
+      retrySession(s);
+    } catch (err) {
+      return bad(res, err.message);
+    }
+    res.json(summary(s));
+  });
+
+  r.get('/google', (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ ...driveStatus(), local: isLoopback(clientIp(req)), redirectUri: `http://127.0.0.1:${config.port}/api/admin/google/callback` });
+  });
+
+  r.put('/google/client', json, async (req, res) => {
+    try {
+      await setClient(req.body?.clientId, req.body?.clientSecret);
+    } catch (err) {
+      return bad(res, err.message);
+    }
+    audit('drive_client_saved', {}, clientIp(req));
+    res.json(driveStatus());
+  });
+
+  r.post('/google/connect', (req, res) => {
+    if (!isLoopback(clientIp(req))) return bad(res, 'ต้องเชื่อมต่อจากเครื่องที่รันตู้ (เปิดหลังบ้านผ่าน localhost)');
+    const host = String(req.get('host') || '');
+    const origin = /^(localhost|127\.0\.0\.1|\[::1\]):\d{2,5}$/.test(host) ? `http://${host}` : `http://127.0.0.1:${config.port}`;
+    try {
+      const url = authUrl(`http://127.0.0.1:${config.port}/api/admin/google/callback`);
+      const u = new URL(url);
+      u.searchParams.set('state', `${u.searchParams.get('state')}.${Buffer.from(origin).toString('base64url')}`);
+      res.json({ url: u.toString() });
+    } catch (err) {
+      bad(res, err.message);
+    }
+  });
+
+  r.post('/google/disconnect', async (req, res) => {
+    await disconnect();
+    audit('drive_disconnected', {}, clientIp(req));
+    res.json(driveStatus());
   });
 
   r.delete('/sessions/:id', async (req, res) => {

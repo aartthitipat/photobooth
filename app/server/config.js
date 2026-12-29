@@ -27,6 +27,7 @@ export const paths = {
   cache: path.join(config.dataDir, 'cache'),
   db: path.join(config.dataDir, 'db.json'),
   auth: path.join(config.dataDir, 'auth.json'),
-  models: path.join(config.dataDir, 'models')
+  models: path.join(config.dataDir, 'models'),
+  google: path.join(config.dataDir, 'google.json')
 };
 for (const dir of [paths.sessions, paths.cache, paths.models]) fs.mkdirSync(dir, { recursive: true });

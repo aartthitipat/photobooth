@@ -24,6 +24,8 @@ export const defaultSettings = {
   defaultPreset: 'none',
   defaultBeauty: 'off',
   enableNewspaper: true,
+  shareTarget: 'local',
+  driveFolderName: 'Photo Booth',
   kioskPinHash: '',
   kioskPinSalt: ''
 };

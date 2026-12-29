@@ -152,6 +152,14 @@
             <legend>รับรูปผ่าน QR</legend>
             <label class="switch"><span>แสดง QR ให้สแกนรับรูป</span><input type="checkbox" name="enableQr"></label>
             <label class="switch"><span>สร้าง GIF</span><input type="checkbox" name="enableGif"></label>
+            <label class="field"><span>ที่เก็บรูปสำหรับ QR</span>
+              <select class="input" name="shareTarget">
+                <option value="local">ในเครื่องนี้ (ผ่าน Cloudflare Tunnel / วง LAN)</option>
+                <option value="drive">Google Drive</option>
+              </select>
+              <small>เลือก Google Drive แล้ว QR จะเปิดรูปจาก Drive (ต้องเชื่อมต่อบัญชีด้านล่างก่อน)</small>
+            </label>
+            <label class="field"><span>ชื่อโฟลเดอร์ใน Google Drive</span><input class="input" name="driveFolderName" maxlength="80" placeholder="Photo Booth"></label>
             <label class="field"><span>ลิงก์สาธารณะ (Cloudflare Tunnel)</span><input class="input" name="publicBaseUrl" type="url" placeholder="https://booth.example.com"><small id="shareBaseInfo"></small></label>
             <label class="field"><span>อายุลิงก์ (ชั่วโมง)</span><input class="input" name="linkHours" type="number" min="1" max="720"></label>
             <label class="switch"><span>ลบไฟล์ในเครื่องเมื่อลิงก์หมดอายุ</span><input type="checkbox" name="deleteExpiredFiles"></label>
@@ -172,6 +180,34 @@
             <button class="btn primary" type="submit"><svg class="i"><use href="/icons/sprite.svg#check"></use></svg>บันทึกการตั้งค่า</button>
           </div>
         </form>
+
+        <article class="card glass drive-card" id="driveCard">
+          <header class="card-head"><h2>Google Drive</h2><span class="badge" id="driveBadge">ยังไม่เชื่อมต่อ</span></header>
+          <p class="muted small" id="driveInfo">เชื่อมต่อบัญชี Google เพื่อให้รูปทุกชุดขึ้น Drive และ QR เปิดรูปจาก Drive ได้</p>
+          <div class="drive-grid">
+            <label class="field"><span>Client ID</span><input class="input" id="driveClientId" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx.apps.googleusercontent.com"></label>
+            <label class="field"><span>Client secret</span><input class="input" id="driveSecret" type="password" autocomplete="off" spellcheck="false" placeholder="GOCSPX-…"></label>
+          </div>
+          <div class="row wrap">
+            <button class="btn sm" id="driveSave" type="button"><svg class="i"><use href="/icons/sprite.svg#check"></use></svg>บันทึก Client</button>
+            <button class="btn sm primary" id="driveConnect" type="button"><svg class="i"><use href="/icons/sprite.svg#link"></use></svg>เชื่อมต่อบัญชี Google</button>
+            <button class="btn sm ghost" id="driveDisconnect" type="button" hidden>ยกเลิกการเชื่อมต่อ</button>
+          </div>
+          <p class="muted small" id="driveQueue"></p>
+          <details class="drive-help">
+            <summary>วิธีสร้าง Client ID (ทำครั้งเดียว ประมาณ 5 นาที)</summary>
+            <ol>
+              <li>เข้า <b>console.cloud.google.com</b> ด้วยบัญชีที่จะเก็บรูป สร้างโปรเจกต์ใหม่</li>
+              <li>เมนู APIs &amp; Services → Library → ค้นหา <b>Google Drive API</b> → Enable</li>
+              <li>เมนู OAuth consent screen (Google Auth Platform) → User type: External → ใส่ชื่อแอปและอีเมล → บันทึก</li>
+              <li>ที่หน้า Audience กด <b>Publish app</b> ให้เป็น In production (ถ้าค้างไว้ที่ Testing การเชื่อมต่อจะหมดอายุทุก 7 วัน)</li>
+              <li>เมนู Credentials (Clients) → Create credentials → OAuth client ID → Application type: <b>Desktop app</b></li>
+              <li>คัดลอก Client ID และ Client secret มาวางด้านบน กดบันทึก แล้วกด “เชื่อมต่อบัญชี Google” จากเครื่องที่รันตู้</li>
+              <li>ถ้า Google ขึ้นว่าแอปยังไม่ได้รับการยืนยัน กด Advanced → ไปต่อ (เป็นแอปของคุณเอง)</li>
+            </ol>
+            <p class="muted small">ระบบขอสิทธิ์แค่ไฟล์ที่ระบบสร้างเอง (drive.file) มองไม่เห็นไฟล์อื่นใน Drive ของคุณ รูปจะถูกแชร์แบบ “ทุกคนที่มีลิงก์ดูได้” และไม่ถูกลบอัตโนมัติ</p>
+          </details>
+        </article>
       </section>
 
       <section class="tab" id="tab-security" aria-labelledby="h-sec" hidden>
