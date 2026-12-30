@@ -1081,13 +1081,6 @@
   text-transform: none;
 }
 
-.choose-desc {
-  font-size: var(--fs-l);
-  font-weight: 500;
-  line-height: 1.45;
-  max-width: 26ch;
-  opacity: .92;
-}
 
 .choose-cta {
   display: inline-flex;
@@ -1246,9 +1239,6 @@
   .choose-body {
     padding: calc(var(--pad) * 1.2) var(--pad) calc(var(--pad) * 1.4);
     gap: calc(var(--u) * 1.8);
-  }
-  .choose-desc {
-    font-size: var(--fs-m);
   }
 }
 

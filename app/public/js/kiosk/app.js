@@ -156,7 +156,6 @@ async function bootstrap() {
   $('#welcomeText').textContent = S.settings.welcomeText || 'แตะเพื่อเริ่มถ่ายภาพ';
   $('#howCount').textContent = `ถ่าย ${Number(S.settings.shotMultiplier) || 2} เท่าของช่อง เลือกรูปลงกรอบ แต่งหน้าใส ติดสติกเกอร์`;
   $('#chooseEvent').textContent = S.settings.eventName || 'Photo Booth';
-  $('#chooseNormalDesc').textContent = `ถ่าย ${Number(S.settings.shotMultiplier) || 2} เท่าของช่อง เลือกรูปลงกรอบ แต่งหน้าใส ติดสติกเกอร์`;
   $('#chooseNewsDate').textContent = `ฉบับพิเศษ · ${new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}`;
   if (S.mode === 'newspaper' && !newsAvailable()) S.mode = 'normal';
   syncHomeCards();
