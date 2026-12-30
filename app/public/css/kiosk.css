@@ -1707,9 +1707,10 @@
     page-break-after: auto;
   }
   .print-page img {
+    display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
   }
   .print-page.two img {
     width: 50%;
