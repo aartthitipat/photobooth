@@ -843,6 +843,34 @@
   color: rgba(255, 255, 255, 0.88);
 }
 
+.shoot-wait {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.shoot-wait[hidden] {
+  display: none;
+}
+
+.shoot-wait > span {
+  padding: calc(var(--u) * 5) calc(var(--u) * 10);
+  border-radius: 999px;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: calc(var(--fs-l) * 1.4);
+  animation: waitPulse 1.8s var(--ease) infinite;
+}
+
+@keyframes waitPulse {
+  50% { transform: scale(1.05); }
+}
+
 .shoot-msg {
   position: absolute;
   left: 50%;

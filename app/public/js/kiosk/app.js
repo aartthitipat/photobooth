@@ -363,7 +363,7 @@ async function selectFrame(id) {
   fitStage();
 }
 
-async function goMode(mode) {
+async function goMode(mode, opts = {}) {
   unlockAudio();
   S.mode = mode;
   const pool = framesFor(mode);
@@ -371,14 +371,14 @@ async function goMode(mode) {
   resetSession();
   S.startedAt = Date.now();
   if (!pool.some(f => f.id === S.frameId)) S.frameId = pool[0].id;
-  if (mode === 'newspaper' && pool.length === 1) {
+  if (mode === 'newspaper' && (pool.length === 1 || opts.direct)) {
     try {
       await ensureAsset(S.frameId);
     } catch {
       return toast('โหลดกรอบไม่สำเร็จ', 'error');
     }
     fitStage();
-    runShoot();
+    runShoot({ wait: !!opts.wait });
     return;
   }
   renderFrameGrid();
@@ -388,6 +388,18 @@ async function goMode(mode) {
 
 function goStep1() {
   goMode('normal');
+}
+
+async function restartMode(wait) {
+  const mode = S.mode;
+  const frameId = S.frameId;
+  resetSession();
+  closeDialogs();
+  if ((await bootstrap()) === false) return goHome();
+  const pool = framesFor(mode);
+  if (!pool.length) return goChooser();
+  if (pool.some(f => f.id === frameId)) S.frameId = frameId;
+  return goMode(mode, { direct: true, wait });
 }
 
 function resetTone() {
@@ -529,7 +541,31 @@ function totalShots() {
   return Math.max(1, Math.min(36, f.slots.length * m));
 }
 
-async function runShoot() {
+function waitTap(state) {
+  const gate = $('#shootWait');
+  gate.hidden = false;
+  return new Promise(resolve => {
+    const done = ok => {
+      clearInterval(t);
+      gate.removeEventListener('click', go);
+      $('#btnShootNow').removeEventListener('click', go);
+      gate.hidden = true;
+      resolve(ok);
+    };
+    const go = () => {
+      unlockAudio();
+      S.lastInput = Date.now();
+      done(true);
+    };
+    const t = setInterval(() => {
+      if (state.abort || S.shoot !== state) done(false);
+    }, 200);
+    gate.addEventListener('click', go);
+    $('#btnShootNow').addEventListener('click', go);
+  });
+}
+
+async function runShoot(opts = {}) {
   const f = currentFrame();
   if (!f) return toast('ยังไม่ได้เลือกกรอบ', 'error');
   if (S.shoot) S.shoot.abort = true;
@@ -549,6 +585,15 @@ async function runShoot() {
   $('#shootBar').style.transform = 'scaleX(0)';
   setView('2');
   attachShootVideo();
+  if (opts.wait) {
+    state.waiting = true;
+    $('#shootCounter').textContent = S.mode === 'newspaper' ? 'หนังสือพิมพ์' : `รูปที่ 1 จาก ${total}`;
+    $('#tipText').textContent = 'แตะหน้าจอเพื่อเริ่มถ่าย';
+    renderShotStrip(-1);
+    if (!(await waitTap(state))) return;
+    state.waiting = false;
+    state.t0 = performance.now();
+  }
   for (let i = 0; i < total; i++) {
     state.index = i;
     const news = S.mode === 'newspaper';
@@ -1260,11 +1305,11 @@ function idleWatch() {
     const idle = Date.now() - S.lastInput;
     if (S.view === '5') {
       const left = Math.ceil((limit - idle) / 1000);
-      $('#autoReset').textContent = left > 0 && left <= 30 ? `กลับหน้าแรกอัตโนมัติใน ${left} วินาที` : '';
+      $('#autoReset').textContent = left > 0 && left <= 30 ? `เริ่มใหม่อัตโนมัติใน ${left} วินาที` : '';
     }
     if (!['1', '3', '4', 'n', '5'].includes(S.view) || S.busy || S.idleOpen || S.drag || $('#settingsDialog').open || $('#pinDialog').open) return;
     if (idle < limit) return;
-    if (S.view === '5') return goHome();
+    if (S.view === '5') return restartMode(true);
     showIdle();
   }, 1000);
 }
@@ -1280,7 +1325,7 @@ function showIdle() {
     $('#idleCount').textContent = String(n);
     if (n <= 0) {
       clearInterval(t);
-      goHome();
+      restartMode(true);
     }
   }, 1000);
   d.addEventListener('close', () => {
@@ -1323,7 +1368,7 @@ function bind() {
     if (S.view === '1') runShoot();
   });
   $('#btnShootNow').addEventListener('click', () => {
-    if (S.shoot && performance.now() - S.shoot.t0 > 900) S.shoot.skip = true;
+    if (S.shoot && !S.shoot.waiting && performance.now() - S.shoot.t0 > 900) S.shoot.skip = true;
   });
   $('#btnCancelShoot').addEventListener('click', () => {
     const st = S.shoot;
@@ -1409,14 +1454,14 @@ function bind() {
     $('#copies').textContent = String(S.copies);
   });
   $('#btnPrint').addEventListener('click', doPrint);
-  $('#btnRestart').addEventListener('click', goHome);
+  $('#btnRestart').addEventListener('click', () => restartMode(false));
   $('#btnRetryCam').addEventListener('click', async () => {
     hideStageMsg();
     if (!S.frames.length) await bootstrap();
     camera.start();
   });
   $('#idleStay').addEventListener('click', () => $('#idleDialog').close());
-  $('#idleHome').addEventListener('click', goHome);
+  $('#idleHome').addEventListener('click', () => restartMode(true));
   $('#btnCloseSettings').addEventListener('click', () => $('#settingsDialog').close());
   $('#camSelect').addEventListener('change', e => camera.setDevice(e.target.value).then(fillCameraList));
   $('#resSelect').addEventListener('change', e => camera.setResolution(e.target.value).then(fillCameraList));

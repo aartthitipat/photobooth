@@ -254,6 +254,7 @@
       <span class="lbl" id="countLabel">เตรียมตัว</span>
     </div>
     <div class="flash" id="flash" aria-hidden="true"></div>
+    <button class="shoot-wait" id="shootWait" type="button" hidden><span class="glass">แตะเพื่อเริ่มถ่าย</span></button>
     <div class="shoot-msg glass" id="shootMsg" hidden>
       <svg class="i"><use href="/icons/sprite.svg#camera"></use></svg>
       <p id="shootMsgText">กำลังรอกล้อง…</p>
@@ -312,9 +313,9 @@
   <dialog id="idleDialog" aria-labelledby="idleTitle">
     <div class="sheet glass strong center">
       <h2 id="idleTitle">ยังอยู่ไหม?</h2>
-      <p class="muted">จะกลับหน้าแรกใน <b id="idleCount">10</b> วินาที</p>
+      <p class="muted">จะเริ่มใหม่ใน <b id="idleCount">10</b> วินาที</p>
       <div class="row center">
-        <button class="btn ghost" id="idleHome" type="button">กลับหน้าแรก</button>
+        <button class="btn ghost" id="idleHome" type="button">เริ่มใหม่</button>
         <button class="btn primary" id="idleStay" type="button">ยังอยู่</button>
       </div>
     </div>
