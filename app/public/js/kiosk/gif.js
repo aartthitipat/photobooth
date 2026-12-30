@@ -3,7 +3,7 @@ import { drawCover } from './compose.js';
 
 const yieldUi = () => new Promise(r => setTimeout(r, 0));
 
-export async function makeGif(shots, { maxSide = 560, delay = 600, label = '' } = {}) {
+export async function makeGif(shots, { maxSide = 560, delay = 600, label = '', bounce = true, delays = null } = {}) {
   if (!shots.length) return null;
   const first = shots[0];
   const k = Math.min(1, maxSide / Math.max(first.width, first.height));
@@ -14,7 +14,7 @@ export async function makeGif(shots, { maxSide = 560, delay = 600, label = '' } 
   c.height = h;
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
-  const order = shots.length > 2 ? [...shots.keys(), ...[...shots.keys()].slice(1, -1).reverse()] : [...shots.keys()];
+  const order = bounce && shots.length > 2 ? [...shots.keys(), ...[...shots.keys()].slice(1, -1).reverse()] : [...shots.keys()];
   const gif = GIFEncoder();
   for (const i of order) {
     ctx.clearRect(0, 0, w, h);
@@ -32,7 +32,7 @@ export async function makeGif(shots, { maxSide = 560, delay = 600, label = '' } 
     const { data } = ctx.getImageData(0, 0, w, h);
     const palette = quantize(data, 256, { format: 'rgb565' });
     const index = applyPalette(data, palette, 'rgb565');
-    gif.writeFrame(index, w, h, { palette, delay, repeat: 0 });
+    gif.writeFrame(index, w, h, { palette, delay: delays?.[i] ?? delay, repeat: 0 });
     await yieldUi();
   }
   gif.finish();

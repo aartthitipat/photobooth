@@ -422,6 +422,7 @@ function resetSession() {
   S.faces = [];
   S.faceJob++;
   S.retakes = 0;
+  S.clip = null;
   S.final = null;
   if (S.finalUrl) URL.revokeObjectURL(S.finalUrl);
   S.finalUrl = '';
@@ -602,8 +603,11 @@ async function runShoot(opts = {}) {
     renderShotStrip(i);
     if (!(await waitCamera(state))) return;
     const secs = i === 0 ? Number(S.settings.firstCountdown) || 10 : Number(S.settings.shotCountdown) || 10;
+    const stopClip = news && S.settings.enableGif ? startClip(state) : null;
     const ok = await countdownStep(state, secs);
+    const clip = stopClip ? stopClip() : null;
     if (!ok || state.abort) return;
+    if (clip) S.clip = clip;
     if (!camera.ready) {
       toast('กล้องหลุด กำลังลองใหม่', 'error');
       if (!(await waitCamera(state))) return;
@@ -1096,6 +1100,40 @@ async function waitDrive(res, run) {
   }
 }
 
+const CLIP_SECONDS = 3;
+const CLIP_FPS = 8;
+
+function startClip(state) {
+  const frames = [];
+  const t = setInterval(() => {
+    if (state.abort || !camera.ready || !video.videoWidth) return;
+    const now = performance.now();
+    frames.push({ t: now, c: captureFrame(video, local.mirror, 640) });
+    while (frames.length && now - frames[0].t > CLIP_SECONDS * 1000) frames.shift();
+  }, 1000 / CLIP_FPS);
+  return () => {
+    clearInterval(t);
+    return frames.map(f => f.c);
+  };
+}
+
+async function newsGif(clip, still) {
+  const f = currentFrame();
+  const overlay = currentOverlay();
+  if (!f || !clip.length) return null;
+  const scale = Math.min(1, 760 / Math.max(f.width, f.height));
+  const adj = { ...defaultAdjust('off'), lutMix: 100 };
+  const page = src => renderFinal({ frame: f, overlay, shots: f.slots.map(sl => fx.process(cropForSlot(src, sl, 700), 'mono', adj, [])), stickers: [], scale });
+  const pages = [];
+  for (const c of clip) {
+    pages.push(page(c));
+    await sleep(0);
+  }
+  pages.push(page(still));
+  const delays = pages.map((_, i) => (i === pages.length - 1 ? 2200 : Math.round(1000 / CLIP_FPS)));
+  return makeGif(pages, { maxSide: 760, bounce: false, delays });
+}
+
 async function upload(photoBlob, run) {
   const status = $('#saveStatus');
   const shots = S.shots.slice();
@@ -1115,7 +1153,11 @@ async function upload(photoBlob, run) {
     const fd = new FormData();
     fd.append('meta', JSON.stringify(meta));
     fd.append('photo', photoBlob, 'photo.jpg');
-    if (S.settings.enableGif && shots.length > 1) {
+    if (S.settings.enableGif && S.mode === 'newspaper' && S.clip?.length && shots[0]) {
+      if (live()) status.querySelector('p').textContent = 'กำลังสร้าง GIF…';
+      const gif = await newsGif(S.clip, shots[0]).catch(() => null);
+      if (gif) fd.append('gif', gif, 'anim.gif');
+    } else if (S.settings.enableGif && shots.length > 1) {
       if (live()) status.querySelector('p').textContent = 'กำลังสร้าง GIF…';
       const toneOnly = { ...meta.adjust, smooth: 0, white: 0, rosy: 0, lip: 0, eye: 0, slim: 0 };
       const frames = shots.map(s => fx.process(fitShot(s, 560), meta.preset, toneOnly, []));
