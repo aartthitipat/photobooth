@@ -1156,8 +1156,33 @@ async function upload(photoBlob, run) {
   }
 }
 
+function paperSpec() {
+  return (S.mode === 'newspaper' && S.settings.paperNews) || S.settings.paper || { w: '4in', h: '6in' };
+}
+
+function applyPageSize() {
+  const p = paperSpec();
+  const root = $('#printRoot');
+  root.style.setProperty('--paper-w', p.w);
+  root.style.setProperty('--paper-h', p.h);
+  const old = $('#printCss');
+  const href = `/print.css?mode=${S.mode === 'newspaper' ? 'newspaper' : 'normal'}&t=${Date.now()}`;
+  return new Promise(resolve => {
+    const link = el('link', { rel: 'stylesheet', media: 'print', id: 'printCss', href });
+    const done = () => {
+      old?.remove();
+      resolve();
+    };
+    link.onload = done;
+    link.onerror = done;
+    setTimeout(done, 1500);
+    (old || document.head.lastChild).after(link);
+    if (old) old.id = '';
+  });
+}
+
 function paperInches() {
-  const p = S.settings.paper || { w: '4in', h: '6in' };
+  const p = paperSpec();
   const toIn = v => (v.endsWith('mm') ? parseFloat(v) / 25.4 : parseFloat(v));
   return { w: toIn(p.w), h: toIn(p.h) };
 }
@@ -1183,6 +1208,7 @@ async function printCanvas(src, copies) {
   const blob = await canvasToBlob(finalSrc, 'image/jpeg', 0.95);
   const url = URL.createObjectURL(blob);
   const root = $('#printRoot');
+  await applyPageSize();
   const pages = [];
   for (let i = 0; i < copies; i++) {
     const page = el('div', { class: `print-page${two ? ' two' : ''}` }, el('img', { src: url, alt: '' }));

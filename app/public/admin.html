@@ -167,10 +167,16 @@
           <fieldset class="card glass">
             <legend>การพิมพ์</legend>
             <label class="switch"><span>เปิดใช้การพิมพ์</span><input type="checkbox" name="enablePrint"></label>
-            <label class="field"><span>ขนาดกระดาษ</span>
+            <label class="field"><span>ขนาดกระดาษ · โหมดปกติ</span>
               <select class="input" name="paperSize">
-                <option value="4x6">4×6 นิ้ว (แนวตั้ง)</option><option value="6x4">6×4 นิ้ว (แนวนอน)</option><option value="2x6">2×6 นิ้ว (แถบ)</option><option value="5x7">5×7 นิ้ว</option><option value="6x8">6×8 นิ้ว</option><option value="A6">A6</option><option value="A5">A5</option><option value="A4">A4</option>
+                <option value="4x6">4×6 นิ้ว (แนวตั้ง)</option><option value="6x4">6×4 นิ้ว (แนวนอน)</option><option value="2x6">2×6 นิ้ว (แถบ)</option><option value="5x7">5×7 นิ้ว</option><option value="6x8">6×8 นิ้ว</option><option value="A6">A6</option><option value="A5">A5</option><option value="A4">A4</option><option value="A3">A3</option><option value="Letter">Letter</option>
               </select>
+            </label>
+            <label class="field"><span>ขนาดกระดาษ · โหมดหนังสือพิมพ์</span>
+              <select class="input" name="paperSizeNews">
+                <option value="same">เหมือนโหมดปกติ</option><option value="4x6">4×6 นิ้ว (แนวตั้ง)</option><option value="6x4">6×4 นิ้ว (แนวนอน)</option><option value="2x6">2×6 นิ้ว (แถบ)</option><option value="5x7">5×7 นิ้ว</option><option value="6x8">6×8 นิ้ว</option><option value="A6">A6</option><option value="A5">A5</option><option value="A4">A4</option><option value="A3">A3</option><option value="Letter">Letter</option>
+              </select>
+              <small>ตั้งขนาดกระดาษเริ่มต้นของเครื่องพิมพ์ใน Windows ให้ตรงกับที่เลือกด้วย ไม่อย่างนั้นรูปจะถูกย่อลงกลางแผ่น</small>
             </label>
             <label class="field"><span>จำนวนพิมพ์สูงสุดต่อครั้ง</span><input class="input" name="maxCopies" type="number" min="1" max="10"></label>
             <label class="switch"><span>กรอบแบบแถบยาว พิมพ์ 2 แถบต่อแผ่น</span><input type="checkbox" name="stripTwoUp"></label>

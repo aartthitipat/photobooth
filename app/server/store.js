@@ -12,6 +12,7 @@ export const defaultSettings = {
   linkHours: 48,
   publicBaseUrl: '',
   paperSize: '4x6',
+  paperSizeNews: 'same',
   stripTwoUp: true,
   maxCopies: 3,
   idleSeconds: 90,

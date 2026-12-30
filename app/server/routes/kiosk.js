@@ -21,12 +21,16 @@ const PAPER = {
   '6x8': { w: '6in', h: '8in' },
   A6: { w: '105mm', h: '148mm' },
   A5: { w: '148mm', h: '210mm' },
-  A4: { w: '210mm', h: '297mm' }
+  A4: { w: '210mm', h: '297mm' },
+  A3: { w: '297mm', h: '420mm' },
+  Letter: { w: '8.5in', h: '11in' }
 };
 
 export function publicSettings(settings) {
   const { kioskPinHash, kioskPinSalt, ...rest } = settings;
-  return { ...rest, pinSet: Boolean(kioskPinHash), paper: PAPER[settings.paperSize] || PAPER['4x6'] };
+  const paper = PAPER[settings.paperSize] || PAPER['4x6'];
+  const paperNews = PAPER[settings.paperSizeNews] || paper;
+  return { ...rest, pinSet: Boolean(kioskPinHash), paper, paperNews };
 }
 
 export function kioskRouter() {
@@ -133,6 +137,7 @@ export function kioskRouter() {
 
 export function printCss(req, res) {
   const st = getDb().settings;
-  const p = PAPER[st.paperSize] || PAPER['4x6'];
+  const base = PAPER[st.paperSize] || PAPER['4x6'];
+  const p = req.query.mode === 'newspaper' ? PAPER[st.paperSizeNews] || base : base;
   res.type('text/css').set('Cache-Control', 'no-store').send(`@page{size:${p.w} ${p.h};margin:0}:root{--paper-w:${p.w};--paper-h:${p.h}}`);
 }
