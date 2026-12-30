@@ -262,11 +262,40 @@ async function trimmedPng(buf, w, h, maxSide) {
   return img.resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 6 }).toBuffer();
 }
 
+function looksValid(file) {
+  let fd;
+  try {
+    fd = fss.openSync(file, 'r');
+    const b = Buffer.alloc(16);
+    const n = fss.readSync(fd, b, 0, 16, 0);
+    return n > 0 && b.subarray(0, n).some(x => x !== 0);
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fss.closeSync(fd);
+  }
+}
+
 async function ensureFile(file, producer) {
-  if (fss.existsSync(file)) return;
+  if (looksValid(file)) return;
   const buf = await producer();
   const tmp = `${file}.${process.pid}.tmp`;
   await fs.writeFile(tmp, buf);
+  await fs.rename(tmp, file);
+}
+
+async function readMeta(p) {
+  try {
+    const m = JSON.parse(await fs.readFile(p, 'utf8'));
+    return m && m.width > 0 && m.height > 0 && Array.isArray(m.slots) ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeAtomic(file, data) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.part`;
+  await fs.writeFile(tmp, data);
   await fs.rename(tmp, file);
 }
 
@@ -281,10 +310,12 @@ async function processFrame(file, override) {
   const thumbPath = path.join(paths.cache, `frame-${key}-thumb.webp`);
   const metaPath = path.join(paths.cache, `frame-${key}.json`);
   const sourcePath = isSvg ? path.join(paths.cache, `frame-${key}-src.png`) : src;
-  if (fss.existsSync(overlayPath) && fss.existsSync(thumbPath) && fss.existsSync(metaPath) && fss.existsSync(sourcePath)) {
-    const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
-    return { ...meta, id, file: file.name, overlayPath, thumbPath, sourcePath };
+  if ([overlayPath, thumbPath, metaPath, sourcePath].every(looksValid)) {
+    const meta = await readMeta(metaPath);
+    if (meta) return { ...meta, id, file: file.name, overlayPath, thumbPath, sourcePath };
   }
+  await Promise.all([overlayPath, thumbPath, metaPath].map(f => fs.rm(f, { force: true })));
+  if (isSvg && !looksValid(sourcePath)) await fs.rm(sourcePath, { force: true });
   const raw = await readRaw(src);
   if (isSvg) await ensureFile(sourcePath, () => sharp(raw.data, { raw: { width: raw.width, height: raw.height, channels: 4 } }).png({ compressionLevel: 6 }).toBuffer());
   const detected = detectSlots(raw);
@@ -311,7 +342,7 @@ async function processFrame(file, override) {
     autoSlots: auto,
     manual: !!manual
   };
-  await fs.writeFile(metaPath, JSON.stringify(meta));
+  await writeAtomic(metaPath, JSON.stringify(meta));
   return { ...meta, id, file: file.name, overlayPath, thumbPath, sourcePath };
 }
 

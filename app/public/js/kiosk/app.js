@@ -82,10 +82,11 @@ function newsAvailable() {
 
 function syncHomeCards() {
   const news = newsAvailable();
-  $('#btnStart').hidden = news && S.mode === 'newspaper';
-  $('#btnNews').hidden = !news || S.mode !== 'newspaper';
-  $('#btnChangeMode').hidden = !news;
-  $('#modeTitle').textContent = S.mode === 'newspaper' ? 'โหมดหนังสือพิมพ์' : 'โหมดปกติ';
+  $('#btnStart').hidden = false;
+  $('#btnNews').hidden = !news;
+  $('#btnChangeMode').hidden = true;
+  $('#btnNews').style.order = S.mode === 'newspaper' ? '-1' : '';
+  $('#modeTitle').textContent = news ? 'เลือกแบบที่อยากถ่าย' : 'พร้อมถ่ายแล้ว';
 }
 
 function attachChooseVideos() {

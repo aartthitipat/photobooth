@@ -61,11 +61,15 @@ const staticOpts = { index: false, fallthrough: true, dotfiles: 'deny', setHeade
 const htmlCache = new Map();
 const KIOSK_CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 async function sendHtml(res, file, csp) {
-  let html = htmlCache.get(file);
-  if (!html) {
-    html = (await fs.readFile(path.join(pub, file), 'utf8')).replace(/(href|src)="\/(css|js)\//g, `$1="/v/${ASSET_VER}/$2/`);
-    htmlCache.set(file, html);
+  const full = path.join(pub, file);
+  const st = await fs.stat(full);
+  let hit = htmlCache.get(file);
+  if (!hit || hit.mtime !== st.mtimeMs) {
+    const ver = `${ASSET_VER}${Math.round(st.mtimeMs).toString(36).slice(-4)}`;
+    hit = { mtime: st.mtimeMs, html: (await fs.readFile(full, 'utf8')).replace(/(href|src)="\/(css|js)\//g, `$1="/v/${ver}/$2/`) };
+    htmlCache.set(file, hit);
   }
+  const html = hit.html;
   if (csp) res.setHeader('Content-Security-Policy', csp);
   res.set('Cache-Control', 'no-store').type('html').send(html);
 }
